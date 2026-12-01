@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
@@ -226,4 +226,40 @@ it('abre a edição do funcionário pelo menu de ações', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Editar funcionário' })).toBeInTheDocument()
   expect(window.location.pathname).toBe('/admin/users/3f5fb5d7-37ba-4e15-9d72-186da2db78d2/edit')
+})
+
+it('trata sessão expirada e retorna à listagem original após novo login', async () => {
+  let usersRequests = 0
+  server.use(
+    http.get('http://localhost/api/v1/users', () => {
+      usersRequests += 1
+      if (usersRequests === 1) {
+        return HttpResponse.json(
+          { code: 'AUTHENTICATION_REQUIRED', detail: 'Autenticação necessária' },
+          { status: 401 },
+        )
+      }
+      return HttpResponse.json({ content: mockUsers })
+    }),
+    http.get('http://localhost/api/v1/auth/config', () => HttpResponse.json({ googleEnabled: false })),
+    http.post('http://localhost/api/v1/auth/login', () => HttpResponse.json(adminUser)),
+  )
+  window.history.replaceState({}, '', '/admin/users?status=ACTIVE')
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Acesse sua conta' })).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou. Entre novamente.')
+  expect(window.location.pathname).toBe('/login')
+
+  await user.type(screen.getByLabelText('E-mail'), 'admin@glazr.local')
+  await user.type(screen.getByLabelText('Senha'), 'senha-local-segura')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByText('Administrador do Sistema')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/admin/users')
+    expect(window.location.search).toBe('?status=ACTIVE')
+    expect(usersRequests).toBe(2)
+  })
 })

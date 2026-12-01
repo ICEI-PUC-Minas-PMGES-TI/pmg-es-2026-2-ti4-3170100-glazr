@@ -69,6 +69,31 @@ it('entra com sessão e CSRF válidos', async () => {
   expect(window.location.pathname).toBe('/dashboard')
 })
 
+it('retorna à rota protegida original com query string após o login', async () => {
+  window.history.replaceState({}, '', '/dashboard?tab=resumo')
+  server.use(
+    http.get('http://localhost/api/v1/auth/me', () =>
+      HttpResponse.json(authenticationRequired, { status: 401 }),
+    ),
+    http.get('http://localhost/api/v1/auth/csrf', () =>
+      HttpResponse.json({ headerName: 'X-XSRF-TOKEN', parameterName: '_csrf', token: 'csrf-token' }),
+    ),
+    http.post('http://localhost/api/v1/auth/login', () => HttpResponse.json(authenticatedUser)),
+  )
+
+  const user = userEvent.setup()
+  render(<App />)
+  await user.type(await screen.findByLabelText('E-mail'), 'gestor@example.invalid')
+  await user.type(screen.getByLabelText('Senha'), 'senha-local-segura')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByText('Olá, Gestor da Vidraçaria')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/dashboard')
+    expect(window.location.search).toBe('?tab=resumo')
+  })
+})
+
 it('mostra CTA pública na landing para visitante', async () => {
   server.use(http.get('http://localhost/api/v1/auth/me', () => HttpResponse.json(authenticationRequired, { status: 401 })))
 

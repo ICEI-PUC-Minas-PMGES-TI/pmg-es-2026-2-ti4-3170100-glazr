@@ -1,9 +1,19 @@
 import { ApiError, type ProblemDetail } from './api-error'
+import { currentAuthEpoch, publishAuthFailure } from './auth-failure-events'
 
 const NETWORK_ERROR_MESSAGE = 'Não foi possível conectar ao servidor. Tente novamente.'
 const UNEXPECTED_ERROR_MESSAGE = 'Não foi possível processar a solicitação.'
 
-export async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+export interface RequestJsonOptions {
+  suppressAuthFailure?: boolean
+}
+
+export async function requestJson<T>(
+  path: string,
+  init: RequestInit = {},
+  options: RequestJsonOptions = {},
+): Promise<T> {
+  const epoch = currentAuthEpoch()
   let response: Response
 
   try {
@@ -25,6 +35,7 @@ export async function requestJson<T>(path: string, init: RequestInit = {}): Prom
 
   if (!response.ok) {
     const problem = body as ProblemDetail | undefined
+    if (response.status === 401 && !options.suppressAuthFailure) publishAuthFailure({ epoch })
     throw new ApiError(
       response.status,
       problem?.detail || UNEXPECTED_ERROR_MESSAGE,
