@@ -98,14 +98,14 @@ public class PasswordService {
         String tokenHash = tokens.hash(rawToken);
         PasswordResetEntity observed = resets.findByTokenHash(tokenHash)
                 .orElseThrow(() -> invalidReset());
-        var now = clock.instant();
-        validateReset(observed, now);
+        validateReset(observed, clock.instant());
         UserEntity user = users.findByIdForUpdate(observed.getUserId())
                 .filter(candidate -> candidate.isActive() && candidate.getAccountType() == AccountType.EMPLOYEE)
                 .orElseThrow(() -> invalidReset());
         PasswordResetEntity reset = resets.findByTokenHashForUpdate(tokenHash)
                 .filter(candidate -> candidate.getUserId().equals(user.getId()))
                 .orElseThrow(() -> invalidReset());
+        var now = clock.instant();
         validateReset(reset, now);
         String encoded = encoder.encode(newPassword);
         credentials.findByUserIdForUpdate(user.getId()).ifPresentOrElse(

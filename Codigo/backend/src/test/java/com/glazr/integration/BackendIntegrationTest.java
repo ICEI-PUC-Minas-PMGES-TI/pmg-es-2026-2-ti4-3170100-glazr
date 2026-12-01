@@ -167,7 +167,8 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/auth/me").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(ADMIN_EMAIL))
-                .andExpect(jsonPath("$.permissions.length()").value(18));
+                .andExpect(jsonPath("$.permissions.length()").value(18))
+                .andExpect(jsonPath("$.authorizationVersion").doesNotExist());
         assertThat(jdbc.queryForObject("select count(*) from spring_session", Integer.class)).isPositive();
 
         mvc.perform(post("/api/v1/auth/logout").cookie(session).with(csrf()))
