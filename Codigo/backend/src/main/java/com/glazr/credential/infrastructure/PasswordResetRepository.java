@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PasswordResetRepository extends JpaRepository<PasswordResetEntity, UUID> {
+    Optional<PasswordResetEntity> findByTokenHash(String tokenHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select reset from PasswordResetEntity reset where reset.tokenHash = :tokenHash")
     Optional<PasswordResetEntity> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);

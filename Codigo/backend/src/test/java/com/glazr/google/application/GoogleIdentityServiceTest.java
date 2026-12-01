@@ -11,6 +11,7 @@ import com.glazr.user.infrastructure.UserEntity;
 import com.glazr.user.infrastructure.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.mockito.InOrder;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 
@@ -24,6 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -42,6 +44,7 @@ class GoogleIdentityServiceTest {
         ExternalIdentityRepository identities = mock(ExternalIdentityRepository.class);
         EmployeeInvitationRepository invitations = mock(EmployeeInvitationRepository.class);
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(invitations.findById(invitation.getId())).thenReturn(Optional.of(invitation));
         when(invitations.findByIdForUpdate(invitation.getId())).thenReturn(Optional.of(invitation));
         when(identities.existsByUserIdAndProvider(user.getId(), ExternalIdentityEntity.GOOGLE)).thenReturn(true);
         if (alreadyLinked) {
@@ -59,8 +62,12 @@ class GoogleIdentityServiceTest {
 
         assertThat(authenticated.id()).isEqualTo(user.getId());
         assertThat(invitation.getConsumedAt()).isEqualTo(now);
+        if (!alreadyLinked) verify(invitations).findById(invitation.getId());
         verify(invitations).findByIdForUpdate(invitation.getId());
         verifyNoMoreInteractions(invitations);
+        InOrder locks = inOrder(users, invitations);
+        locks.verify(users).findByIdForUpdate(user.getId());
+        locks.verify(invitations).findByIdForUpdate(invitation.getId());
     }
 
     @Test

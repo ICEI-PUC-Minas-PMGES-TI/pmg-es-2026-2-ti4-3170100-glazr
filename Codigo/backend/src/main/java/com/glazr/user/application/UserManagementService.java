@@ -97,7 +97,7 @@ public class UserManagementService {
     @PreAuthorize("hasAuthority('USER_UPDATE') and (#request.accessProfileIds() == null or hasAuthority('ACCESS_PROFILE_ASSIGN'))")
     @Transactional
     public UserResponse update(UUID id, UpdateUserRequest request) {
-        UserEntity user = requireUser(id);
+        UserEntity user = requireUserForUpdate(id);
         Set<UUID> previousProfileIds = profileIds(user.getAccessProfiles());
         Set<AccessProfileEntity> resolved = request.accessProfileIds() == null ? null : resolveProfiles(request.accessProfileIds());
         if (resolved != null) {
@@ -120,7 +120,7 @@ public class UserManagementService {
     @PreAuthorize("hasAuthority('USER_STATUS_UPDATE')")
     @Transactional
     public UserResponse updateStatus(UUID id, boolean active) {
-        UserEntity user = requireUser(id);
+        UserEntity user = requireUserForUpdate(id);
         if (!active) administratorGuard.assertMayDeactivate(user);
         boolean statusChanged = user.isActive() != active;
         user.updateStatus(active, clock.instant());
@@ -131,6 +131,10 @@ public class UserManagementService {
 
     private UserEntity requireUser(UUID id) {
         return users.findById(id).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
+    }
+
+    private UserEntity requireUserForUpdate(UUID id) {
+        return users.findByIdForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
     }
 
     private UserResponse toResponse(UserEntity user) {

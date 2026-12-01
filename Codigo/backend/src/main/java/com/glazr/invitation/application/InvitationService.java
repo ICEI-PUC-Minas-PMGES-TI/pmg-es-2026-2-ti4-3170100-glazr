@@ -80,7 +80,7 @@ public class InvitationService {
     @PreAuthorize("hasAuthority('USER_UPDATE')")
     @Transactional
     public InvitationResponse resend(UUID userId, UUID createdByUserId) {
-        UserEntity user = requireUser(userId);
+        UserEntity user = requireUserForUpdate(userId);
         ensureNotActivated(userId);
         var now = clock.instant();
         invitations.findUsableByUserIdForUpdate(userId).ifPresent(current -> current.revoke(now));
@@ -96,7 +96,7 @@ public class InvitationService {
     @PreAuthorize("hasAuthority('USER_UPDATE')")
     @Transactional
     public InvitationResponse revoke(UUID userId) {
-        requireUser(userId);
+        requireUserForUpdate(userId);
         EmployeeInvitationEntity invitation = invitations.findUsableByUserIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Convite ativo"));
         invitation.revoke(clock.instant());
@@ -129,10 +129,14 @@ public class InvitationService {
     @Transactional
     public AuthenticatedUser acceptWithPassword(String rawToken, String password) {
         PasswordPolicy.validate(password);
-        EmployeeInvitationEntity invitation = invitations.findByTokenHashForUpdate(tokens.hash(rawToken))
+        String tokenHash = tokens.hash(rawToken);
+        EmployeeInvitationEntity observed = invitations.findByTokenHash(tokenHash)
+                .orElseThrow(this::invalid);
+        UserEntity user = requireEligibleUserForUpdate(observed.getUserId());
+        EmployeeInvitationEntity invitation = invitations.findByTokenHashForUpdate(tokenHash)
+                .filter(candidate -> candidate.getUserId().equals(user.getId()))
                 .orElseThrow(this::invalid);
         validateUsable(invitation);
-        UserEntity user = requireEligibleUser(invitation.getUserId());
         if (passwords.existsById(user.getId())) {
             throw new ConflictException("PASSWORD_CREDENTIAL_ALREADY_CONFIGURED", "A senha já foi configurada");
         }
@@ -155,8 +159,19 @@ public class InvitationService {
         return user;
     }
 
+    private UserEntity requireEligibleUserForUpdate(UUID userId) {
+        UserEntity user = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário"));
+        if (!user.isActive() || user.getAccountType() != AccountType.EMPLOYEE) throw invalid();
+        return user;
+    }
+
     private UserEntity requireUser(UUID userId) {
         return users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
+    }
+
+    private UserEntity requireUserForUpdate(UUID userId) {
+        return users.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
     }
 
     private void validateUsable(EmployeeInvitationEntity invitation) {

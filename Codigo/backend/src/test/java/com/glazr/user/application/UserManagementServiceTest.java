@@ -72,7 +72,7 @@ class UserManagementServiceTest {
         AccessProfileEntity original = AccessProfileEntity.create("Original", null, Set.of(), now);
         AccessProfileEntity replacement = AccessProfileEntity.create("Novo", null, Set.of(), now);
         UserEntity user = UserEntity.createEmployee("person@example.com", "Person", Set.of(original), now);
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(profiles.findAllById(Set.of(replacement.getId()))).thenReturn(List.of(replacement));
         when(users.saveAndFlush(user)).thenReturn(user);
         when(authenticationMethods.resolve(user.getId())).thenReturn(List.of());

@@ -53,10 +53,13 @@ public class GoogleIdentityService {
             user = requireEligibleLocked(identity.getUserId());
             if (!user.getEmail().equals(email)) throw emailMismatch();
             if (expectedUserId != null && !expectedUserId.equals(user.getId())) throw alreadyLinked();
-            invitation = findInvitationIfPresent(invitationId);
+            invitation = lockInvitationIfPresent(invitationId);
+            validateInvitation(user.getId(), invitation);
         } else {
-            invitation = findInvitationIfPresent(invitationId);
-            user = resolveExpectedUser(email, invitation, expectedUserId);
+            EmployeeInvitationEntity observedInvitation = findInvitationIfPresent(invitationId);
+            user = resolveExpectedUser(email, observedInvitation, expectedUserId);
+            invitation = lockInvitationIfPresent(invitationId);
+            validateInvitation(user.getId(), invitation);
             ExternalIdentityEntity existingForUser = identities
                     .findByUserIdAndProviderForUpdate(user.getId(), ExternalIdentityEntity.GOOGLE).orElse(null);
             if (existingForUser != null && !existingForUser.getSubject().equals(subject)) throw alreadyLinked();
@@ -77,6 +80,11 @@ public class GoogleIdentityService {
     }
 
     private EmployeeInvitationEntity findInvitationIfPresent(UUID invitationId) {
+        return invitationId == null ? null : invitations.findById(invitationId)
+                .orElseThrow(this::authenticationFailed);
+    }
+
+    private EmployeeInvitationEntity lockInvitationIfPresent(UUID invitationId) {
         return invitationId == null ? null : invitations.findByIdForUpdate(invitationId)
                 .orElseThrow(this::authenticationFailed);
     }
@@ -100,11 +108,17 @@ public class GoogleIdentityService {
         return user;
     }
 
+    private void validateInvitation(UUID userId, EmployeeInvitationEntity invitation) {
+        if (invitation != null
+                && (!invitation.getUserId().equals(userId)
+                || invitation.statusAt(clock.instant()) != InvitationStatus.PENDING)) {
+            throw authenticationFailed();
+        }
+    }
+
     private void consumeInvitation(UUID userId, EmployeeInvitationEntity invitation, java.time.Instant now) {
         if (invitation != null) {
-            if (!invitation.getUserId().equals(userId) || invitation.statusAt(now) != InvitationStatus.PENDING) {
-                throw authenticationFailed();
-            }
+            validateInvitation(userId, invitation);
             invitation.consume(now);
         }
     }
