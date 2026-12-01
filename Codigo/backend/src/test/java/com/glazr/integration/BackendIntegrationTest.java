@@ -7,6 +7,7 @@ import com.glazr.authentication.application.AuthenticationService;
 import com.glazr.configuration.BootstrapCredentials;
 import com.glazr.mail.application.EmployeeInvitationMessage;
 import com.glazr.mail.application.EmployeeMailSender;
+import com.glazr.mail.application.PasswordResetMessage;
 import com.glazr.user.application.AdministratorBootstrapService;
 import com.glazr.user.application.LastActiveAdministratorException;
 import com.glazr.user.application.UserManagementService;
@@ -366,6 +367,74 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void emailChangeRevokesInvitationAndResetIssuedToThePreviousAddress() throws Exception {
+        Cookie adminSession = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String oldEmail = "old-" + suffix + "@glazr.local";
+        String newEmail = "new-" + suffix + "@glazr.local";
+        UUID profileId = jdbc.queryForObject(
+                "select id from access_profiles where name = 'VENDEDOR'", UUID.class);
+        MvcResult created = mvc.perform(post("/api/v1/users")
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","displayName":"Pessoa","accessProfileIds":["%s"]}
+                                """.formatted(oldEmail, profileId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID userId = UUID.fromString(objectMapper.readTree(created.getResponse().getContentAsByteArray())
+                .get("id").asText());
+        ArgumentCaptor<EmployeeInvitationMessage> invitation =
+                ArgumentCaptor.forClass(EmployeeInvitationMessage.class);
+        verify(mailSender).sendInvitation(invitation.capture());
+
+        mvc.perform(post("/api/v1/auth/password-reset/request").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + oldEmail + "\"}"))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<PasswordResetMessage> reset = ArgumentCaptor.forClass(PasswordResetMessage.class);
+        verify(mailSender, org.mockito.Mockito.timeout(2000)).sendPasswordReset(reset.capture());
+
+        mvc.perform(patch("/api/v1/users/{id}", userId)
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + newEmail + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(newEmail))
+                .andExpect(jsonPath("$.invitationStatus").value("REVOKED"));
+
+        mvc.perform(post("/api/v1/invitations/inspect").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + invitation.getValue().rawToken() + "\"}"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("INVITATION_REVOKED"));
+        mvc.perform(post("/api/v1/invitations/accept-with-password").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","password":"uma frase senha segura"}
+                                """.formatted(invitation.getValue().rawToken())))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("INVITATION_REVOKED"));
+        mvc.perform(post("/api/v1/auth/password-reset/complete").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","newPassword":"uma frase senha segura"}
+                                """.formatted(reset.getValue().rawToken())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_RESET_INVALID"));
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from employee_invitations where user_id = ? and revoked_at is not null",
+                Integer.class, userId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from password_reset_requests where user_id = ? and revoked_at is not null",
+                Integer.class, userId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from user_password_credentials where user_id = ?",
+                Integer.class, userId)).isZero();
     }
 
     @Test

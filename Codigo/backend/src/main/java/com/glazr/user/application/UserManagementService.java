@@ -5,6 +5,7 @@ import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
 import com.glazr.authentication.application.UserAuthorizationChanged;
 import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
+import com.glazr.credential.infrastructure.PasswordResetRepository;
 import com.glazr.invitation.application.InvitationDeliveryRequested;
 import com.glazr.invitation.infrastructure.EmployeeInvitationEntity;
 import com.glazr.invitation.infrastructure.EmployeeInvitationRepository;
@@ -38,6 +39,7 @@ public class UserManagementService {
     private final AccessProfileRepository profiles;
     private final AuthenticationMethodResolver authenticationMethods;
     private final EmployeeInvitationRepository invitations;
+    private final PasswordResetRepository resets;
     private final TemporaryTokenService tokens;
     private final ApplicationEventPublisher events;
     private final AdministratorGuard administratorGuard;
@@ -46,7 +48,8 @@ public class UserManagementService {
 
     public UserManagementService(UserRepository users, AccessProfileRepository profiles,
                                  AuthenticationMethodResolver authenticationMethods,
-                                 EmployeeInvitationRepository invitations, TemporaryTokenService tokens,
+                                 EmployeeInvitationRepository invitations, PasswordResetRepository resets,
+                                 TemporaryTokenService tokens,
                                  ApplicationEventPublisher events, AdministratorGuard administratorGuard,
                                  Clock clock,
                                  @Value("${glazr.invitation-ttl:48h}") Duration invitationTtl) {
@@ -54,6 +57,7 @@ public class UserManagementService {
         this.profiles = profiles;
         this.authenticationMethods = authenticationMethods;
         this.invitations = invitations;
+        this.resets = resets;
         this.tokens = tokens;
         this.events = events;
         this.administratorGuard = administratorGuard;
@@ -104,16 +108,22 @@ public class UserManagementService {
             boolean retainsAdmin = resolved.stream().anyMatch(p -> AccessProfileEntity.ADMINISTRATOR_ID.equals(p.getId()));
             administratorGuard.assertMayReplaceProfiles(user, retainsAdmin);
         }
-        if (request.email() != null) {
-            String normalized = EmailAddress.normalize(request.email());
-            users.findByEmailIgnoreCase(normalized)
+        String normalizedEmail = request.email() == null ? null : EmailAddress.normalize(request.email());
+        if (normalizedEmail != null) {
+            users.findByEmailIgnoreCase(normalizedEmail)
                     .filter(existing -> !existing.getId().equals(id))
                     .ifPresent(existing -> { throw new ConflictException("DUPLICATE_EMAIL", "Já existe um usuário com este e-mail"); });
         }
+        boolean emailChanged = normalizedEmail != null && !normalizedEmail.equals(user.getEmail());
         boolean profilesChanged = resolved != null && !previousProfileIds.equals(profileIds(resolved));
-        user.update(request.email(), request.displayName(), resolved, clock.instant());
+        var now = clock.instant();
+        user.update(normalizedEmail, request.displayName(), resolved, now);
         UserEntity saved = users.saveAndFlush(user);
-        if (profilesChanged) events.publishEvent(UserAuthorizationChanged.forUser(id));
+        if (emailChanged) {
+            invitations.findUsableByUserIdForUpdate(id).ifPresent(invitation -> invitation.revoke(now));
+            resets.findUsableByUserIdForUpdate(id).ifPresent(reset -> reset.revoke(now));
+        }
+        if (emailChanged || profilesChanged) events.publishEvent(UserAuthorizationChanged.forUser(id));
         return toResponse(saved);
     }
 
