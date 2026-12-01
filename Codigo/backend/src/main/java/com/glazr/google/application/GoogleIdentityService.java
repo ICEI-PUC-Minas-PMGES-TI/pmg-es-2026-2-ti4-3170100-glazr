@@ -2,10 +2,9 @@ package com.glazr.google.application;
 
 import com.glazr.authentication.application.AuthenticatedUser;
 import com.glazr.authentication.application.AuthenticatedUserFactory;
-import com.glazr.credential.domain.AuthenticationMethod;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.infrastructure.ExternalIdentityEntity;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
-import com.glazr.credential.infrastructure.PasswordCredentialRepository;
 import com.glazr.invitation.domain.InvitationStatus;
 import com.glazr.invitation.infrastructure.EmployeeInvitationEntity;
 import com.glazr.invitation.infrastructure.EmployeeInvitationRepository;
@@ -20,23 +19,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.util.EnumSet;
 import java.util.UUID;
 
 @Service
 public class GoogleIdentityService {
     private final UserRepository users;
     private final ExternalIdentityRepository identities;
-    private final PasswordCredentialRepository passwords;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final EmployeeInvitationRepository invitations;
     private final Clock clock;
 
     public GoogleIdentityService(UserRepository users, ExternalIdentityRepository identities,
-                                 PasswordCredentialRepository passwords,
+                                 AuthenticationMethodResolver authenticationMethods,
                                  EmployeeInvitationRepository invitations, Clock clock) {
         this.users = users;
         this.identities = identities;
-        this.passwords = passwords;
+        this.authenticationMethods = authenticationMethods;
         this.invitations = invitations;
         this.clock = clock;
     }
@@ -75,9 +73,7 @@ public class GoogleIdentityService {
         }
         identity.recordLogin(now);
         consumeInvitation(user.getId(), invitation, now);
-        EnumSet<AuthenticationMethod> methods = EnumSet.of(AuthenticationMethod.GOOGLE);
-        if (passwords.existsById(user.getId())) methods.add(AuthenticationMethod.PASSWORD);
-        return AuthenticatedUserFactory.from(user, methods);
+        return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }
 
     private EmployeeInvitationEntity findInvitationIfPresent(UUID invitationId) {

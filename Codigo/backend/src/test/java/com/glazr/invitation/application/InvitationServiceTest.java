@@ -1,6 +1,7 @@
 package com.glazr.invitation.application;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialEntity;
@@ -45,9 +46,10 @@ class InvitationServiceTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(invitations.findByTokenHashForUpdate(token.hash())).thenReturn(Optional.of(invitation));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
-        when(passwords.existsById(user.getId())).thenReturn(false);
+        when(passwords.existsById(user.getId())).thenReturn(false, true);
         when(encoder.encode("uma frase senha segura")).thenReturn("hash-seguro");
-        InvitationService service = new InvitationService(invitations, users, passwords, external, tokens,
+        InvitationService service = new InvitationService(invitations, users, passwords, external,
+                new AuthenticationMethodResolver(passwords, external), tokens,
                 encoder, mock(ApplicationEventPublisher.class), Clock.fixed(now, ZoneOffset.UTC),
                 Duration.ofHours(48), false);
 

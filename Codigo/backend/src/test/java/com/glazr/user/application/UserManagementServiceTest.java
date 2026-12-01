@@ -3,6 +3,7 @@ package com.glazr.user.application;
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
 import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
 import com.glazr.authentication.infrastructure.UserSessionService;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialRepository;
@@ -44,7 +45,7 @@ class UserManagementServiceTest {
         when(users.saveAndFlush(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(invitations.save(any(EmployeeInvitationEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UserManagementService service = new UserManagementService(
-                users, profiles, credentials, externalIdentities, invitations,
+                users, profiles, new AuthenticationMethodResolver(credentials, externalIdentities), invitations,
                 new TemporaryTokenService(), events,
                 mock(AdministratorGuard.class), mock(UserSessionService.class),
                 Clock.fixed(now, ZoneOffset.UTC), java.time.Duration.ofHours(48));

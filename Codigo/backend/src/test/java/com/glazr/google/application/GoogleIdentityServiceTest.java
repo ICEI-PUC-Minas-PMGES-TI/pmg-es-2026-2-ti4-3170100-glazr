@@ -1,6 +1,7 @@
 package com.glazr.google.application;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.infrastructure.ExternalIdentityEntity;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialRepository;
@@ -42,6 +43,7 @@ class GoogleIdentityServiceTest {
         EmployeeInvitationRepository invitations = mock(EmployeeInvitationRepository.class);
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(invitations.findByIdForUpdate(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(identities.existsByUserIdAndProvider(user.getId(), ExternalIdentityEntity.GOOGLE)).thenReturn(true);
         if (alreadyLinked) {
             when(identities.findByProviderAndSubjectForUpdate(ExternalIdentityEntity.GOOGLE, "google-sub"))
                     .thenReturn(Optional.of(ExternalIdentityEntity.linkGoogle(
@@ -50,7 +52,8 @@ class GoogleIdentityServiceTest {
             when(identities.saveAndFlush(any(ExternalIdentityEntity.class))).thenAnswer(call -> call.getArgument(0));
         }
         GoogleIdentityService service = new GoogleIdentityService(users, identities,
-                mock(PasswordCredentialRepository.class), invitations, Clock.fixed(now, ZoneOffset.UTC));
+                new AuthenticationMethodResolver(mock(PasswordCredentialRepository.class), identities),
+                invitations, Clock.fixed(now, ZoneOffset.UTC));
 
         var authenticated = service.authenticate("google-sub", user.getEmail(), true, invitation.getId(), null);
 
@@ -75,7 +78,9 @@ class GoogleIdentityServiceTest {
         when(identities.findByUserIdAndProviderForUpdate(user.getId(), ExternalIdentityEntity.GOOGLE))
                 .thenReturn(Optional.empty());
         when(identities.saveAndFlush(any(ExternalIdentityEntity.class))).thenAnswer(call -> call.getArgument(0));
-        GoogleIdentityService service = new GoogleIdentityService(users, identities, passwords,
+        when(identities.existsByUserIdAndProvider(user.getId(), ExternalIdentityEntity.GOOGLE)).thenReturn(true);
+        GoogleIdentityService service = new GoogleIdentityService(users, identities,
+                new AuthenticationMethodResolver(passwords, identities),
                 mock(EmployeeInvitationRepository.class), Clock.fixed(now, ZoneOffset.UTC));
 
         var authenticated = service.authenticate("google-sub", "PERSON@example.com", true, null, null);
@@ -101,8 +106,8 @@ class GoogleIdentityServiceTest {
         when(identities.saveAndFlush(any(ExternalIdentityEntity.class)))
                 .thenThrow(new DataIntegrityViolationException("concurrent identity"));
         GoogleIdentityService service = new GoogleIdentityService(users, identities,
-                mock(PasswordCredentialRepository.class), mock(EmployeeInvitationRepository.class),
-                Clock.fixed(now, ZoneOffset.UTC));
+                new AuthenticationMethodResolver(mock(PasswordCredentialRepository.class), identities),
+                mock(EmployeeInvitationRepository.class), Clock.fixed(now, ZoneOffset.UTC));
 
         assertThatThrownBy(() -> service.authenticate("google-sub", user.getEmail(), true, null, null))
                 .isInstanceOfSatisfying(com.glazr.shared.exception.ApplicationException.class,

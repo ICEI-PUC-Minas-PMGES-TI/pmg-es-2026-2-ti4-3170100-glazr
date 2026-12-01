@@ -1,6 +1,7 @@
 package com.glazr.authentication.application;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialEntity;
 import com.glazr.credential.infrastructure.PasswordCredentialRepository;
@@ -40,7 +41,8 @@ class AuthenticationServiceTest {
         user = UserEntity.createEmployee("admin@glazr.local", "Admin", Set.of(profile), NOW);
         PasswordCredentialEntity credential = PasswordCredentialEntity.create(user.getId(), "hash", NOW);
         service = new AuthenticationService(users, credentials, encoder,
-                new AuthenticationTransaction(users, credentials, externalIdentities, clock));
+                new AuthenticationTransaction(users, credentials,
+                        new AuthenticationMethodResolver(credentials, externalIdentities), clock));
         when(users.findByEmailIgnoreCase("admin@glazr.local")).thenReturn(Optional.of(user));
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(credentials.findById(user.getId())).thenReturn(Optional.of(credential));
@@ -79,7 +81,8 @@ class AuthenticationServiceTest {
         when(encoder.matches(anyString(), anyString())).thenReturn(true);
         Clock afterExpiry = Clock.fixed(NOW.plusSeconds(16 * 60), ZoneOffset.UTC);
         service = new AuthenticationService(users, credentials, encoder,
-                new AuthenticationTransaction(users, credentials, externalIdentities, afterExpiry));
+                new AuthenticationTransaction(users, credentials,
+                        new AuthenticationMethodResolver(credentials, externalIdentities), afterExpiry));
 
         service.authenticate("admin@glazr.local", "senha válida longa");
 

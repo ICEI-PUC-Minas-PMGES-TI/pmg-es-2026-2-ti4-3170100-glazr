@@ -2,8 +2,8 @@ package com.glazr.invitation.application;
 
 import com.glazr.authentication.application.AuthenticatedUser;
 import com.glazr.authentication.application.AuthenticatedUserFactory;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
-import com.glazr.credential.domain.AuthenticationMethod;
 import com.glazr.credential.infrastructure.ExternalIdentityEntity;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialEntity;
@@ -40,6 +40,7 @@ public class InvitationService {
     private final UserRepository users;
     private final PasswordCredentialRepository passwords;
     private final ExternalIdentityRepository externalIdentities;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final TemporaryTokenService tokens;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
@@ -49,6 +50,7 @@ public class InvitationService {
 
     public InvitationService(EmployeeInvitationRepository invitations, UserRepository users,
                              PasswordCredentialRepository passwords, ExternalIdentityRepository externalIdentities,
+                             AuthenticationMethodResolver authenticationMethods,
                              TemporaryTokenService tokens, PasswordEncoder passwordEncoder,
                              ApplicationEventPublisher events, Clock clock,
                              @Value("${glazr.invitation-ttl:48h}") Duration ttl,
@@ -57,6 +59,7 @@ public class InvitationService {
         this.users = users;
         this.passwords = passwords;
         this.externalIdentities = externalIdentities;
+        this.authenticationMethods = authenticationMethods;
         this.tokens = tokens;
         this.passwordEncoder = passwordEncoder;
         this.events = events;
@@ -136,7 +139,7 @@ public class InvitationService {
         var now = clock.instant();
         passwords.save(PasswordCredentialEntity.create(user.getId(), passwordEncoder.encode(password), now));
         invitation.consume(now);
-        return AuthenticatedUserFactory.from(user, authenticationMethods(user.getId(), true));
+        return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }
 
     private void ensureNotActivated(UUID userId) {
@@ -171,15 +174,6 @@ public class InvitationService {
 
     private InvitationException invalid() {
         return new InvitationException(HttpStatus.BAD_REQUEST, "INVITATION_INVALID", "Convite inválido");
-    }
-
-    private List<AuthenticationMethod> authenticationMethods(UUID userId, boolean passwordNowPresent) {
-        List<AuthenticationMethod> methods = new ArrayList<>();
-        if (passwordNowPresent || passwords.existsById(userId)) methods.add(AuthenticationMethod.PASSWORD);
-        if (externalIdentities.existsByUserIdAndProvider(userId, ExternalIdentityEntity.GOOGLE)) {
-            methods.add(AuthenticationMethod.GOOGLE);
-        }
-        return methods;
     }
 
     private String maskEmail(String email) {

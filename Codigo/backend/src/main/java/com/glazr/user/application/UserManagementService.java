@@ -3,10 +3,8 @@ package com.glazr.user.application;
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
 import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
 import com.glazr.authentication.infrastructure.UserSessionService;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
-import com.glazr.credential.infrastructure.ExternalIdentityEntity;
-import com.glazr.credential.infrastructure.ExternalIdentityRepository;
-import com.glazr.credential.infrastructure.PasswordCredentialRepository;
 import com.glazr.invitation.application.InvitationDeliveryRequested;
 import com.glazr.invitation.infrastructure.EmployeeInvitationEntity;
 import com.glazr.invitation.infrastructure.EmployeeInvitationRepository;
@@ -38,8 +36,7 @@ public class UserManagementService {
 
     private final UserRepository users;
     private final AccessProfileRepository profiles;
-    private final PasswordCredentialRepository passwordCredentials;
-    private final ExternalIdentityRepository externalIdentities;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final EmployeeInvitationRepository invitations;
     private final TemporaryTokenService tokens;
     private final ApplicationEventPublisher events;
@@ -49,16 +46,14 @@ public class UserManagementService {
     private final Duration invitationTtl;
 
     public UserManagementService(UserRepository users, AccessProfileRepository profiles,
-                                 PasswordCredentialRepository passwordCredentials,
-                                 ExternalIdentityRepository externalIdentities,
+                                 AuthenticationMethodResolver authenticationMethods,
                                  EmployeeInvitationRepository invitations, TemporaryTokenService tokens,
                                  ApplicationEventPublisher events, AdministratorGuard administratorGuard,
                                  UserSessionService sessions, Clock clock,
                                  @Value("${glazr.invitation-ttl:48h}") Duration invitationTtl) {
         this.users = users;
         this.profiles = profiles;
-        this.passwordCredentials = passwordCredentials;
-        this.externalIdentities = externalIdentities;
+        this.authenticationMethods = authenticationMethods;
         this.invitations = invitations;
         this.tokens = tokens;
         this.events = events;
@@ -140,11 +135,7 @@ public class UserManagementService {
     }
 
     private UserResponse toResponse(UserEntity user, EmployeeInvitationEntity invitation) {
-        java.util.List<String> methods = new java.util.ArrayList<>();
-        if (passwordCredentials.existsById(user.getId())) methods.add("PASSWORD");
-        if (externalIdentities.existsByUserIdAndProvider(user.getId(), ExternalIdentityEntity.GOOGLE)) {
-            methods.add("GOOGLE");
-        }
+        java.util.List<String> methods = authenticationMethods.resolve(user.getId()).stream().map(Enum::name).toList();
         return UserResponse.from(user, methods,
                 invitation == null ? null : invitation.statusAt(clock.instant()).name(),
                 invitation == null ? null : invitation.getExpiresAt(),
