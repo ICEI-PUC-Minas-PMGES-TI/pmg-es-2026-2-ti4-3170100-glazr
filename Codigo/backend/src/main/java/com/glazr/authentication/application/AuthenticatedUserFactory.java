@@ -25,6 +25,7 @@ public final class AuthenticatedUserFactory {
                 });
         List<String> authenticationMethods = methods.stream().map(Enum::name).sorted().toList();
         return new AuthenticatedUser(user.getId(), user.getEmail(), user.getDisplayName(), user.isActive(),
-                user.getAccountType().name(), List.copyOf(profiles), List.copyOf(permissions), authenticationMethods);
+                user.getAccountType().name(), List.copyOf(profiles), List.copyOf(permissions), authenticationMethods,
+                user.getAuthorizationVersion());
     }
 }

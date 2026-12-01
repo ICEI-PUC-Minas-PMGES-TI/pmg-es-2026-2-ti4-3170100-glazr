@@ -61,6 +61,9 @@ class IdentityMigrationIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 select account_type from users where id = ?
                 """, String.class, userId)).isEqualTo("EMPLOYEE");
+        assertThat(jdbc.queryForObject("""
+                select authorization_version from users where id = ?
+                """, Long.class, userId)).isZero();
 
         Integer legacyColumnCount = jdbc.queryForObject("""
                 select count(*) from information_schema.columns

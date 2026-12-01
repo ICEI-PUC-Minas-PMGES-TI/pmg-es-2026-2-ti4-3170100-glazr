@@ -378,7 +378,7 @@ class AuthorizationMatrixIntegrationTest {
         }
 
         var user = new AuthenticatedUser(userId, "authorization-" + compactId + "@example.invalid",
-                "Usuário de autorização", true, "EMPLOYEE", List.of(), sortedAuthorities, List.of());
+                "Usuário de autorização", true, "EMPLOYEE", List.of(), sortedAuthorities, List.of(), 0L);
         var principal = new GlazrUserPrincipal(user);
         var grantedAuthorities = sortedAuthorities.stream().map(SimpleGrantedAuthority::new).toList();
         var token = UsernamePasswordAuthenticationToken.authenticated(principal, null, grantedAuthorities);

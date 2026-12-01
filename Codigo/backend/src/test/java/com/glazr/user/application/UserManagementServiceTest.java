@@ -88,6 +88,7 @@ class UserManagementServiceTest {
         ArgumentCaptor<UserAuthorizationChanged> event = ArgumentCaptor.forClass(UserAuthorizationChanged.class);
         verify(events).publishEvent(event.capture());
         assertThat(event.getValue().userIds()).containsExactly(user.getId());
+        assertThat(user.getAuthorizationVersion()).isEqualTo(1L);
     }
 
     @Test
@@ -123,6 +124,7 @@ class UserManagementServiceTest {
         assertThat(response.invitationStatus()).isEqualTo("REVOKED");
         assertThat(invitation.getRevokedAt()).isEqualTo(now);
         assertThat(reset.getRevokedAt()).isEqualTo(now);
+        assertThat(user.getAuthorizationVersion()).isEqualTo(1L);
         ArgumentCaptor<UserAuthorizationChanged> event = ArgumentCaptor.forClass(UserAuthorizationChanged.class);
         verify(events).publishEvent(event.capture());
         assertThat(event.getValue().userIds()).containsExactly(user.getId());

@@ -31,7 +31,9 @@ public class ActiveUserSessionFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
         if (current != null && current.isAuthenticated() && current.getPrincipal() instanceof GlazrUserPrincipal principal) {
-            if (!users.existsByIdAndActiveTrue(principal.user().id())) {
+            Long authorizationVersion = users.findActiveAuthorizationVersionById(principal.user().id()).orElse(null);
+            if (authorizationVersion == null
+                    || authorizationVersion.longValue() != principal.user().authorizationVersion()) {
                 HttpSession session = request.getSession(false);
                 if (session != null) session.invalidate();
                 SecurityContextHolder.clearContext();

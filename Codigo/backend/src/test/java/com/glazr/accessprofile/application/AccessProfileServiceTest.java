@@ -76,6 +76,7 @@ class AccessProfileServiceTest {
         ArgumentCaptor<UserAuthorizationChanged> event = ArgumentCaptor.forClass(UserAuthorizationChanged.class);
         verify(events).publishEvent(event.capture());
         assertThat(event.getValue().userIds()).containsExactly(affectedUser);
+        verify(users).rotateAuthorizationVersionsByProfileId(profile.getId(), now);
     }
 
     @Test
@@ -95,6 +96,7 @@ class AccessProfileServiceTest {
                 "Operador", "Somente descrição mudou", true, Set.of("USER_READ")));
 
         verify(users, never()).findIdsByAccessProfileId(any());
+        verify(users, never()).rotateAuthorizationVersionsByProfileId(any(), any());
         verifyNoInteractions(events);
     }
 }

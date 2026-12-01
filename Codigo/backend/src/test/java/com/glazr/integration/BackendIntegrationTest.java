@@ -105,7 +105,7 @@ class BackendIntegrationTest {
                 where access_profile_id = '00000000-0000-0000-0000-000000000001'
                 """, Integer.class);
 
-        assertThat(migrations).isEqualTo(9);
+        assertThat(migrations).isEqualTo(10);
         assertThat(permissions).isEqualTo(18);
         assertThat(adminPermissions).isEqualTo(18);
         assertThat(jdbc.queryForObject("""
@@ -335,6 +335,8 @@ class BackendIntegrationTest {
                                  "permissionKeys":["USER_READ","PERMISSION_READ"]}
                                 """.formatted(suffix)))
                 .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(1L);
         mvc.perform(get("/api/v1/auth/me").cookie(operatorSession))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -350,6 +352,8 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accessProfileIds\":[\"" + sellerProfileId + "\"]}"))
                 .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(2L);
         mvc.perform(get("/api/v1/auth/me").cookie(sessionWithPermissions))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -364,6 +368,8 @@ class BackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
                 .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(3L);
         mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));

@@ -1,11 +1,10 @@
 package com.glazr.accessprofile.application;
 
 import com.glazr.accessprofile.api.AccessProfileRequest;
-import com.glazr.authentication.application.UserAuthorizationChanged;
 import com.glazr.accessprofile.api.AccessProfileResponse;
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
 import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
-import com.glazr.permission.infrastructure.PermissionEntity;
+import com.glazr.authentication.application.UserAuthorizationChanged;
 import com.glazr.permission.infrastructure.PermissionEntity;
 import com.glazr.permission.infrastructure.PermissionRepository;
 import com.glazr.shared.exception.ConflictException;
@@ -77,10 +76,12 @@ public class AccessProfileService {
         boolean previousActive = profile.isActive();
         Set<String> previousPermissions = permissionKeys(profile);
         Set<PermissionEntity> resolvedPermissions = resolvePermissions(request.permissionKeys());
-        profile.replace(request.name(), request.description(), request.active(), resolvedPermissions, clock.instant());
+        var now = clock.instant();
+        profile.replace(request.name(), request.description(), request.active(), resolvedPermissions, now);
         AccessProfileResponse response = AccessProfileResponse.from(profiles.saveAndFlush(profile));
         if (!previousName.equals(profile.getName()) || previousActive != profile.isActive()
                 || !previousPermissions.equals(permissionKeys(profile))) {
+            users.rotateAuthorizationVersionsByProfileId(id, now);
             Set<UUID> affectedUsers = new HashSet<>(users.findIdsByAccessProfileId(id));
             if (!affectedUsers.isEmpty()) events.publishEvent(new UserAuthorizationChanged(affectedUsers));
         }

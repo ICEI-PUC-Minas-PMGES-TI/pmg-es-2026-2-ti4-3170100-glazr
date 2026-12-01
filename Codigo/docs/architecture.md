@@ -120,14 +120,14 @@ Tokens do Google existem somente durante o callback; não são persistidos, envi
 ```text
 cookie GLAZR_SESSION
   -> Spring Session carrega contexto e principal
-  -> ActiveUserSessionFilter verifica apenas existência de usuário ativo
-     -> inativo/ausente: invalida sessão + 401
-     -> ativo: mantém principal e authorities da autenticação
+  -> ActiveUserSessionFilter lê authorizationVersion do usuário ativo
+     -> inativo/ausente ou versão divergente: invalida sessão + 401
+     -> ativo e versão igual à do principal: mantém authorities da autenticação
   -> @PreAuthorize verifica permissão
   -> controller delega ao caso de uso
 ```
 
-O filtro não recarrega usuário, perfis ou permissões e não recompõe authorities por requisição. Mudanças de status, e-mail ou perfis atribuídos do usuário e de nome, status ou permissões de perfil de acesso publicam `UserAuthorizationChanged`; um listener `@TransactionalEventListener(AFTER_COMMIT)` remove as sessões indexadas pelo principal dos usuários afetados e invalida a sessão corrente quando ela pertence a um deles. Em operação normal, a próxima requisição dessas sessões recebe `401` sem esperar o timeout. Se a remoção falhar, o listener registra `SESSION_INVALIDATION_FAILED` e não desfaz a transação; uma sessão afetada apenas por mudança de autorização pode permanecer até expirar porque o filtro não relê authorities.
+O filtro não recarrega usuário, perfis ou permissões e não recompõe authorities por requisição; faz somente uma consulta escalar por usuário ativo e compara `authorizationVersion` com a versão interna do principal. Mudanças de status, e-mail ou perfis atribuídos do usuário e de nome, status ou permissões de perfil de acesso incrementam essa versão e publicam `UserAuthorizationChanged`; um listener `@TransactionalEventListener(AFTER_COMMIT)` remove as sessões indexadas pelo principal dos usuários afetados e invalida a sessão corrente quando ela pertence a um deles. A comparação de versão também fecha a corrida entre um login concorrente e a remoção pós-commit: uma sessão salva posteriormente com authorities antigas carrega uma versão obsoleta e recebe `401`. Se a remoção falhar, o listener registra `SESSION_INVALIDATION_FAILED` sem desfazer a transação, e a versão continua impedindo o uso da sessão antiga. A versão é interna e não aparece nos DTOs. A migration V10 limpa sessões antigas no upgrade, exigindo novo login.
 
 ### Último administrador
 
@@ -164,7 +164,7 @@ Os profiles Spring separam defaults locais, teste controlado e produção segura
 
 ## Decisões deliberadas
 
-- O filtro de sessão verifica apenas existência/atividade; mudanças de autorização invalidam sessões via evento pós-commit em vez de recompôr authorities a cada requisição.
+- O filtro de sessão faz uma consulta escalar de atividade/versão; mudanças de autorização incrementam `authorizationVersion` e invalidam sessões via evento pós-commit em vez de recompôr authorities a cada requisição.
 - O evento é publicado somente quando o estado relevante muda; descrição de perfil de acesso e nome de exibição do usuário não disparam invalidação.
 - O catálogo e o perfil protegido são dados de sistema versionados por migration; a senha inicial nunca entra em migration.
 - O update de perfil usa `PUT`, pois substitui seu estado administrativo e o conjunto de permissões de forma explícita.

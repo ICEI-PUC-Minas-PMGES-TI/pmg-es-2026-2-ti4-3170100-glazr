@@ -46,7 +46,7 @@ class UserAuthorizationChangedListenerTest {
     void invalidatesTheCurrentHttpSessionWhenItsUserIsAffected() {
         UUID userId = UUID.randomUUID();
         AuthenticatedUser user = new AuthenticatedUser(userId, "person@example.com", "Person", true,
-                "EMPLOYEE", List.of(), List.of(), List.of("PASSWORD"));
+                "EMPLOYEE", List.of(), List.of(), List.of("PASSWORD"), 0L);
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                 new GlazrUserPrincipal(user), null, List.of()));
         MockHttpServletRequest request = new MockHttpServletRequest();

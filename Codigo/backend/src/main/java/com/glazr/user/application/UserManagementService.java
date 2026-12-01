@@ -118,6 +118,7 @@ public class UserManagementService {
         boolean profilesChanged = resolved != null && !previousProfileIds.equals(profileIds(resolved));
         var now = clock.instant();
         user.update(normalizedEmail, request.displayName(), resolved, now);
+        if (emailChanged || profilesChanged) user.rotateAuthorizationVersion(now);
         UserEntity saved = users.saveAndFlush(user);
         if (emailChanged) {
             invitations.findUsableByUserIdForUpdate(id).ifPresent(invitation -> invitation.revoke(now));
@@ -133,7 +134,9 @@ public class UserManagementService {
         UserEntity user = requireUserForUpdate(id);
         if (!active) administratorGuard.assertMayDeactivate(user);
         boolean statusChanged = user.isActive() != active;
-        user.updateStatus(active, clock.instant());
+        var now = clock.instant();
+        user.updateStatus(active, now);
+        if (statusChanged) user.rotateAuthorizationVersion(now);
         UserResponse response = toResponse(users.saveAndFlush(user));
         if (statusChanged) events.publishEvent(UserAuthorizationChanged.forUser(id));
         return response;
