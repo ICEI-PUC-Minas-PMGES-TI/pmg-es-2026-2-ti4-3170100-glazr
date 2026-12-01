@@ -48,8 +48,13 @@ public class UserAuthorizationChangedListener {
                 || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             return;
         }
-        HttpSession session = attributes.getRequest().getSession(false);
-        if (session != null) session.invalidate();
-        SecurityContextHolder.clearContext();
+        try {
+            HttpSession session = attributes.getRequest().getSession(false);
+            if (session != null) session.invalidate();
+        } catch (RuntimeException exception) {
+            LOGGER.warn("CURRENT_SESSION_INVALIDATION_FAILED", exception);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }

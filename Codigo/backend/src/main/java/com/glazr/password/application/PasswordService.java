@@ -98,19 +98,15 @@ public class PasswordService {
         String tokenHash = tokens.hash(rawToken);
         PasswordResetEntity observed = resets.findByTokenHash(tokenHash)
                 .orElseThrow(() -> invalidReset());
+        var now = clock.instant();
+        validateReset(observed, now);
         UserEntity user = users.findByIdForUpdate(observed.getUserId())
                 .filter(candidate -> candidate.isActive() && candidate.getAccountType() == AccountType.EMPLOYEE)
                 .orElseThrow(() -> invalidReset());
         PasswordResetEntity reset = resets.findByTokenHashForUpdate(tokenHash)
                 .filter(candidate -> candidate.getUserId().equals(user.getId()))
                 .orElseThrow(() -> invalidReset());
-        var now = clock.instant();
-        if (reset.getConsumedAt() != null || reset.getRevokedAt() != null) {
-            throw invalidReset();
-        }
-        if (!reset.getExpiresAt().isAfter(now)) {
-            throw error(HttpStatus.GONE, "PASSWORD_RESET_EXPIRED", "A redefinição expirou");
-        }
+        validateReset(reset, now);
         String encoded = encoder.encode(newPassword);
         credentials.findByUserIdForUpdate(user.getId()).ifPresentOrElse(
                 credential -> credential.changePassword(encoded, now),
@@ -125,6 +121,13 @@ public class PasswordService {
 
     public void invalidateOtherSessions(UUID userId, String currentSessionId) {
         sessions.deleteOtherSessions(userId, currentSessionId);
+    }
+
+    private void validateReset(PasswordResetEntity reset, java.time.Instant now) {
+        if (reset.getConsumedAt() != null || reset.getRevokedAt() != null) throw invalidReset();
+        if (!reset.getExpiresAt().isAfter(now)) {
+            throw error(HttpStatus.GONE, "PASSWORD_RESET_EXPIRED", "A redefinição expirou");
+        }
     }
 
     private ApplicationException invalidReset() {

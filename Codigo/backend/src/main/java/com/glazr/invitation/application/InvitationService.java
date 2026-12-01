@@ -132,6 +132,8 @@ public class InvitationService {
         String tokenHash = tokens.hash(rawToken);
         EmployeeInvitationEntity observed = invitations.findByTokenHash(tokenHash)
                 .orElseThrow(this::invalid);
+        validateUsable(observed);
+        String encodedPassword = passwordEncoder.encode(password);
         UserEntity user = requireEligibleUserForUpdate(observed.getUserId());
         EmployeeInvitationEntity invitation = invitations.findByTokenHashForUpdate(tokenHash)
                 .filter(candidate -> candidate.getUserId().equals(user.getId()))
@@ -141,7 +143,7 @@ public class InvitationService {
             throw new ConflictException("PASSWORD_CREDENTIAL_ALREADY_CONFIGURED", "A senha já foi configurada");
         }
         var now = clock.instant();
-        passwords.save(PasswordCredentialEntity.create(user.getId(), passwordEncoder.encode(password), now));
+        passwords.save(PasswordCredentialEntity.create(user.getId(), encodedPassword, now));
         invitation.consume(now);
         return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }

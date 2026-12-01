@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PasswordServiceTest {
@@ -58,5 +59,27 @@ class PasswordServiceTest {
         InOrder locks = inOrder(users, resets);
         locks.verify(users).findByIdForUpdate(user.getId());
         locks.verify(resets).findByTokenHashForUpdate(token.hash());
+    }
+
+    @Test
+    void resetRequestDoesNotIssueTokenWhenEmailChangedBeforeTheUserLock() {
+        Instant now = Instant.parse("2026-08-31T12:00:00Z");
+        UserEntity user = UserEntity.createEmployee("old@example.com", "Person",
+                Set.of(AccessProfileEntity.create("Operador", null, Set.of(), now)), now);
+        UserRepository users = mock(UserRepository.class);
+        PasswordResetRepository resets = mock(PasswordResetRepository.class);
+        ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+        when(users.findByEmailIgnoreCase("old@example.com")).thenReturn(Optional.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenAnswer(invocation -> {
+            user.update("new@example.com", null, null, now);
+            return Optional.of(user);
+        });
+        PasswordService service = new PasswordService(users, mock(PasswordCredentialRepository.class), resets,
+                new TemporaryTokenService(), mock(PasswordEncoder.class), events, mock(UserSessionService.class),
+                Clock.fixed(now, ZoneOffset.UTC), Duration.ofMinutes(30));
+
+        service.requestReset("old@example.com");
+
+        verifyNoInteractions(resets, events);
     }
 }
