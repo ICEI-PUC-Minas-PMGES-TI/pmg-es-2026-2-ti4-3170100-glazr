@@ -94,7 +94,7 @@ Um índice único parcial impede mais de um reset utilizável por usuário. Conv
 
 - convite: 48 horas por padrão, configurável em `GLAZR_INVITATION_TTL`;
 - reset: 30 minutos por padrão, configurável em `GLAZR_PASSWORD_RESET_TTL`;
-- consumo: lock pessimista e atualização na mesma transação da credencial/vínculo;
+- emissão, reenvio, revogação e consumo: lock pessimista do usuário antes do token, com atualização na mesma transação da credencial/vínculo;
 - uso único: consumido, revogado ou expirado falha com código estável;
 - URLs: `${GLAZR_PUBLIC_BASE_URL}/activate#token=...` e `/reset-password#token=...`.
 
@@ -123,7 +123,7 @@ POST /api/v1/users/{id}/invitation/resend
 POST /api/v1/users/{id}/invitation/revoke
 ```
 
-Leitura exige `USER_READ`; reenvio e revogação exigem `USER_UPDATE`. Reenvio sempre gera novo token e invalida o anterior. Usuário que já possui senha ou Google não recebe novo convite de ativação.
+Leitura exige `USER_READ`; reenvio e revogação exigem `USER_UPDATE`. Reenvio sempre gera novo token e invalida o anterior, com lock do usuário antes do token. Usuário que já possui senha ou Google não recebe novo convite de ativação. Trocar o e-mail revoga convite e reset utilizáveis na mesma transação e publica `UserAuthorizationChanged`; após o commit, as sessões do usuário são invalidadas.
 
 ## 6. Aceitação por senha
 
@@ -183,7 +183,7 @@ id, email, displayName, active, accountType,
 profiles, permissions, authenticationMethods
 ```
 
-`UserResponse` acrescenta `accountType`, `authenticationMethods`, `invitationStatus`, `invitationExpiresAt` e `invitationDeliveryStatus`. Nenhum contrato expõe hash, token, `sub`, segredo OAuth, token OAuth ou identificador de sessão.
+`authenticationMethods` é resolvido exclusivamente por `AuthenticationMethodResolver` a partir da existência de credencial local e de identidade Google. `UserResponse` acrescenta `accountType`, `authenticationMethods`, `invitationStatus`, `invitationExpiresAt` e `invitationDeliveryStatus`. Nenhum contrato expõe hash, token, `sub`, segredo OAuth, token OAuth ou identificador de sessão.
 
 Códigos estáveis incluem:
 
@@ -238,11 +238,11 @@ Páginas usam as camadas `features/*`, cliente HTTP centralizado, tokens visuais
 ## 12. Concorrência e segurança
 
 - índices únicos case-insensitive e constraints são a barreira definitiva;
-- convites e resets são consumidos sob lock, uma única vez;
-- reenvio revoga o anterior na mesma transação;
+- convites e resets são emitidos e consumidos sob lock do usuário seguido do token, uma única vez;
+- reenvio/revogação do convite usam a mesma ordem de lock e não deixam dois tokens utilizáveis;
 - callback Google concorrente não duplica usuário nem identidade;
 - envio SMTP nunca mantém transação de banco aberta;
-- desativação invalida sessões e bloqueia senha e Google;
+- mudanças de status, e-mail, perfis ou permissões publicam `UserAuthorizationChanged` e invalidam as sessões afetadas após o commit; desativação também bloqueia senha e Google;
 - alteração/reset de senha aplica a política de invalidação definida;
 - CSRF permanece obrigatório em toda mutação de browser;
 - CORS permanece restrito e produção usa mesma origem pelo Nginx;
