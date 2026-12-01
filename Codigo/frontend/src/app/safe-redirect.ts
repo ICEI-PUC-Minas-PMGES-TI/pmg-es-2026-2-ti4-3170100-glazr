@@ -19,7 +19,8 @@ export function safeRedirectTarget(value: unknown): string {
     const normalizedPath = target.pathname.length > 1
       ? target.pathname.replace(/\/+$/, '')
       : target.pathname
-    if (target.origin !== LOCAL_ORIGIN || PUBLIC_PATHS.has(normalizedPath)) {
+    if (target.origin !== LOCAL_ORIGIN || target.pathname.startsWith('//')
+      || PUBLIC_PATHS.has(normalizedPath)) {
       return DEFAULT_AUTHENTICATED_ROUTE
     }
     return target.pathname + target.search

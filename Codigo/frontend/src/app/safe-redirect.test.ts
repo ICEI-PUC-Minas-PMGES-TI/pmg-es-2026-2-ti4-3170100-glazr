@@ -14,6 +14,8 @@ describe('safeRedirectTarget', () => {
   it.each([
     'https://evil.example/dashboard',
     '//evil.example/dashboard',
+    '/a/..//evil.com',
+    '/a/..//login',
     'javascript:alert(1)',
     '/login',
     '/login/',
