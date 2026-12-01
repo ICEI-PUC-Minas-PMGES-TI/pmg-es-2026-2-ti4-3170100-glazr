@@ -283,7 +283,7 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void administratorCreatesUserAndDeactivationRevokesTheExistingSession() throws Exception {
+    void authorizationChangesAndDeactivationRevokeExistingSessions() throws Exception {
         Cookie adminSession = login(ADMIN_EMAIL, ADMIN_PASSWORD);
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -326,12 +326,44 @@ class BackendIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
 
+        mvc.perform(put("/api/v1/access-profiles/{id}", profile.get("id").asText())
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"OPERADOR_%s","description":"Integração","active":true,
+                                 "permissionKeys":["USER_READ","PERMISSION_READ"]}
+                                """.formatted(suffix)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").cookie(operatorSession))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+
+        Cookie sessionWithPermissions = login(operatorEmail, operatorPassword);
+        mvc.perform(get("/api/v1/permissions").cookie(sessionWithPermissions))
+                .andExpect(status().isOk());
+
+        UUID sellerProfileId = jdbc.queryForObject(
+                "select id from access_profiles where name = 'VENDEDOR'", UUID.class);
+        mvc.perform(patch("/api/v1/users/{id}", operator.get("id").asText())
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accessProfileIds\":[\"" + sellerProfileId + "\"]}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").cookie(sessionWithPermissions))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+
+        Cookie sellerSession = login(operatorEmail, operatorPassword);
+        mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profiles[0]").value("VENDEDOR"));
+
         mvc.perform(patch("/api/v1/users/{id}/status", operator.get("id").asText())
                         .cookie(adminSession).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/auth/me").cookie(operatorSession))
+        mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }

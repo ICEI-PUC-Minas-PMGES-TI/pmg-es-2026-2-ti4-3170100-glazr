@@ -2,7 +2,7 @@ package com.glazr.user.application;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
 import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
-import com.glazr.authentication.infrastructure.UserSessionService;
+import com.glazr.authentication.application.UserAuthorizationChanged;
 import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
 import com.glazr.invitation.application.InvitationDeliveryRequested;
@@ -41,7 +41,6 @@ public class UserManagementService {
     private final TemporaryTokenService tokens;
     private final ApplicationEventPublisher events;
     private final AdministratorGuard administratorGuard;
-    private final UserSessionService sessions;
     private final Clock clock;
     private final Duration invitationTtl;
 
@@ -49,7 +48,7 @@ public class UserManagementService {
                                  AuthenticationMethodResolver authenticationMethods,
                                  EmployeeInvitationRepository invitations, TemporaryTokenService tokens,
                                  ApplicationEventPublisher events, AdministratorGuard administratorGuard,
-                                 UserSessionService sessions, Clock clock,
+                                 Clock clock,
                                  @Value("${glazr.invitation-ttl:48h}") Duration invitationTtl) {
         this.users = users;
         this.profiles = profiles;
@@ -58,7 +57,6 @@ public class UserManagementService {
         this.tokens = tokens;
         this.events = events;
         this.administratorGuard = administratorGuard;
-        this.sessions = sessions;
         this.clock = clock;
         this.invitationTtl = invitationTtl;
     }
@@ -100,6 +98,7 @@ public class UserManagementService {
     @Transactional
     public UserResponse update(UUID id, UpdateUserRequest request) {
         UserEntity user = requireUser(id);
+        Set<UUID> previousProfileIds = profileIds(user.getAccessProfiles());
         Set<AccessProfileEntity> resolved = request.accessProfileIds() == null ? null : resolveProfiles(request.accessProfileIds());
         if (resolved != null) {
             boolean retainsAdmin = resolved.stream().anyMatch(p -> AccessProfileEntity.ADMINISTRATOR_ID.equals(p.getId()));
@@ -111,8 +110,11 @@ public class UserManagementService {
                     .filter(existing -> !existing.getId().equals(id))
                     .ifPresent(existing -> { throw new ConflictException("DUPLICATE_EMAIL", "Já existe um usuário com este e-mail"); });
         }
+        boolean profilesChanged = resolved != null && !previousProfileIds.equals(profileIds(resolved));
         user.update(request.email(), request.displayName(), resolved, clock.instant());
-        return toResponse(users.saveAndFlush(user));
+        UserEntity saved = users.saveAndFlush(user);
+        if (profilesChanged) events.publishEvent(UserAuthorizationChanged.forUser(id));
+        return toResponse(saved);
     }
 
     @PreAuthorize("hasAuthority('USER_STATUS_UPDATE')")
@@ -120,9 +122,10 @@ public class UserManagementService {
     public UserResponse updateStatus(UUID id, boolean active) {
         UserEntity user = requireUser(id);
         if (!active) administratorGuard.assertMayDeactivate(user);
+        boolean statusChanged = user.isActive() != active;
         user.updateStatus(active, clock.instant());
         UserResponse response = toResponse(users.saveAndFlush(user));
-        if (!active) sessions.deleteSessions(id);
+        if (statusChanged) events.publishEvent(UserAuthorizationChanged.forUser(id));
         return response;
     }
 
@@ -140,6 +143,10 @@ public class UserManagementService {
                 invitation == null ? null : invitation.statusAt(clock.instant()).name(),
                 invitation == null ? null : invitation.getExpiresAt(),
                 invitation == null ? null : invitation.getDeliveryStatus().name());
+    }
+
+    private Set<UUID> profileIds(Set<AccessProfileEntity> profiles) {
+        return profiles.stream().map(AccessProfileEntity::getId).collect(java.util.stream.Collectors.toSet());
     }
 
     private Set<AccessProfileEntity> resolveProfiles(Set<UUID> ids) {

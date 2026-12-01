@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,4 +36,7 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
     long countActiveByProfileId(@Param("profileId") UUID profileId);
 
     long countByAccessProfilesId(UUID profileId);
+
+    @Query("select distinct u.id from UserEntity u join u.accessProfiles p where p.id = :profileId")
+    List<UUID> findIdsByAccessProfileId(@Param("profileId") UUID profileId);
 }
