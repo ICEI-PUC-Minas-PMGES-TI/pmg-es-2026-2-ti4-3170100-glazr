@@ -9,9 +9,9 @@ import {
   type GlassSummary,
 } from '../features/glasses/api/glasses-api'
 import { AppShell } from '../shared/components/AppShell'
+import { ThicknessField } from '../features/glasses/components/ThicknessField'
 import './WorkflowPages.css'
 
-const QUICK_THICKNESSES = [3, 4, 5, 6, 8, 10, 12, 15, 19]
 const FINISH_OPTIONS = ['Lapidado', 'Bisotê', 'Canto Moeda', 'Jateado', 'Sem acabamento']
 const COLOR_OPTIONS = ['Incolor', 'Fumê', 'Verde', 'Bronze', 'Extra Claro']
 
@@ -173,40 +173,7 @@ export function EditGlassPage() {
             />
           </label>
 
-          <fieldset style={{ border: 'none', padding: 0, margin: '0.5rem 0 0' }}>
-            <legend style={{ fontWeight: 700, marginBottom: '0.4rem', color: 'var(--color-blue-950)' }}>
-              Espessura (mm)
-            </legend>
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-              {QUICK_THICKNESSES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`button ${thicknessMm === t ? 'button--primary' : 'button--secondary'}`}
-                  style={{
-                    padding: '0.35rem 0.75rem',
-                    fontSize: '0.82rem',
-                    minHeight: '2rem',
-                    borderRadius: 'var(--radius-xs)',
-                  }}
-                  onClick={() => setThicknessMm(t)}
-                  disabled={busy}
-                >
-                  {t} mm
-                </button>
-              ))}
-            </div>
-            <input
-              type="number"
-              step="0.01"
-              min="0.5"
-              max="100"
-              required
-              value={thicknessMm}
-              onChange={(event) => setThicknessMm(Number.parseFloat(event.target.value) || 0)}
-              disabled={busy}
-            />
-          </fieldset>
+          <ThicknessField value={thicknessMm} onChange={setThicknessMm} disabled={busy} />
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
             <label>
