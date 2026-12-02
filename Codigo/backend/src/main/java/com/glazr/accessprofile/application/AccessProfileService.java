@@ -93,7 +93,7 @@ public class AccessProfileService {
     public void delete(UUID id) {
         AccessProfileEntity profile = requireProfile(id);
         if (profile.isSystemProfile()) throw protectedProfile();
-        if (users.countByAccessProfilesId(id) > 0) {
+        if (users.existsByAccessProfilesId(id)) {
             throw new ConflictException("ACCESS_PROFILE_IN_USE", "O perfil está associado a usuários");
         }
         profiles.delete(profile);

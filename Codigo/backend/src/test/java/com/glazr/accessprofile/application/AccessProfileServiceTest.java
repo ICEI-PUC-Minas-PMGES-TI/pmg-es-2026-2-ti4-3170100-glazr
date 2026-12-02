@@ -99,4 +99,22 @@ class AccessProfileServiceTest {
         verify(users, never()).rotateAuthorizationVersionsByProfileId(any(), any());
         verifyNoInteractions(events);
     }
+
+    @Test
+    void rejectsDeletingProfileAssociatedWithUsers() {
+        AccessProfileRepository profiles = mock(AccessProfileRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        AccessProfileEntity profile = AccessProfileEntity.create("Operador", "Original", Set.of(userRead), now);
+        when(profiles.findById(profile.getId())).thenReturn(Optional.of(profile));
+        when(users.existsByAccessProfilesId(profile.getId())).thenReturn(true);
+        AccessProfileService service = new AccessProfileService(
+                profiles, mock(PermissionRepository.class), users,
+                mock(ApplicationEventPublisher.class), Clock.fixed(now, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> service.delete(profile.getId()))
+                .isInstanceOf(ConflictException.class)
+                .extracting("code")
+                .isEqualTo("ACCESS_PROFILE_IN_USE");
+        verify(profiles, never()).delete(any());
+    }
 }

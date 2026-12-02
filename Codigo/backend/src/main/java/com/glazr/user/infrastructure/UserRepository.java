@@ -38,7 +38,7 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
             """)
     long countActiveByProfileId(@Param("profileId") UUID profileId);
 
-    long countByAccessProfilesId(UUID profileId);
+    boolean existsByAccessProfilesId(UUID profileId);
 
     @Query("select distinct u.id from UserEntity u join u.accessProfiles p where p.id = :profileId")
     List<UUID> findIdsByAccessProfileId(@Param("profileId") UUID profileId);
