@@ -20,6 +20,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -27,12 +31,15 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -97,14 +104,70 @@ class InventoryServiceTest {
         GlassStockSettingEntity setting = GlassStockSettingEntity.create(
                 configured.getId(), new BigDecimal("2.000000"), CLOCK.instant());
         when(glasses.findAll()).thenReturn(List.of(configured, unconfigured));
-        when(sheets.sumRemainingAreaByGlassId(configured.getId())).thenReturn(new BigDecimal("1.500000"));
-        when(sheets.sumRemainingAreaByGlassId(unconfigured.getId())).thenReturn(BigDecimal.ZERO);
-        when(settings.findById(configured.getId())).thenReturn(Optional.of(setting));
-        when(settings.findById(unconfigured.getId())).thenReturn(Optional.empty());
+        when(sheets.sumRemainingAreaByGlassIds(List.of(configured.getId(), unconfigured.getId())))
+                .thenReturn(List.of(areaSum(configured.getId(), new BigDecimal("1.500000"))));
+        when(settings.findAllById(List.of(configured.getId(), unconfigured.getId())))
+                .thenReturn(List.of(setting));
 
         List<GlassStockSummaryResponse> alerts = service.listAlerts();
 
         assertThat(alerts).extracting(GlassStockSummaryResponse::glassId).containsExactly(configured.getId());
+        verify(sheets, never()).sumRemainingAreaByGlassId(any());
+        verify(settings, never()).findById(any());
+    }
+
+    @Test
+    void batchesAreaAndSettingQueriesWhenListingStockSummaries() {
+        GlassEntity second = GlassEntity.create(
+                "Vidro Laminado", new BigDecimal("10.00"), "Bisotê", "Fumê",
+                new BigDecimal("250.00"), CLOCK.instant());
+        GlassStockSettingEntity setting = GlassStockSettingEntity.create(
+                glass.getId(), new BigDecimal("3.000000"), CLOCK.instant());
+        Pageable pageable = PageRequest.of(0, 20);
+        when(glasses.findAll(pageable)).thenReturn(new PageImpl<>(List.of(glass, second), pageable, 2));
+        when(sheets.sumRemainingAreaByGlassIds(List.of(glass.getId(), second.getId())))
+                .thenReturn(List.of(areaSum(glass.getId(), new BigDecimal("5.000000"))));
+        when(settings.findAllById(List.of(glass.getId(), second.getId())))
+                .thenReturn(List.of(setting));
+
+        Page<GlassStockSummaryResponse> page = service.list(pageable);
+
+        assertThat(page.getContent()).hasSize(2);
+        assertThat(page.getContent().get(0).availableAreaM2()).isEqualByComparingTo("5.000000");
+        assertThat(page.getContent().get(0).status()).isEqualTo(StockStatus.OK);
+        assertThat(page.getContent().get(1).availableAreaM2()).isEqualByComparingTo("0.000000");
+        assertThat(page.getContent().get(1).minimumAreaM2()).isNull();
+        assertThat(page.getContent().get(1).status()).isEqualTo(StockStatus.UNCONFIGURED);
+        verify(sheets).sumRemainingAreaByGlassIds(List.of(glass.getId(), second.getId()));
+        verify(settings).findAllById(List.of(glass.getId(), second.getId()));
+        verify(sheets, never()).sumRemainingAreaByGlassId(any());
+        verify(settings, never()).findById(any());
+    }
+
+    @Test
+    void skipsBatchQueriesWhenListingEmptyPage() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(glasses.findAll(pageable)).thenReturn(Page.empty(pageable));
+
+        Page<GlassStockSummaryResponse> page = service.list(pageable);
+
+        assertThat(page).isEmpty();
+        verify(sheets, never()).sumRemainingAreaByGlassIds(anyCollection());
+        verify(settings, never()).findAllById(anyIterable());
+    }
+
+    private static GlassSheetRepository.GlassAreaSum areaSum(UUID glassId, BigDecimal total) {
+        return new GlassSheetRepository.GlassAreaSum() {
+            @Override
+            public UUID getGlassId() {
+                return glassId;
+            }
+
+            @Override
+            public BigDecimal getTotalRemainingAreaM2() {
+                return total;
+            }
+        };
     }
 
     @Test

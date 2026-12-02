@@ -26,7 +26,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 @Service
@@ -54,14 +56,18 @@ public class InventoryService {
     @PreAuthorize("hasAuthority('GLASS_READ')")
     @Transactional(readOnly = true)
     public Page<GlassStockSummaryResponse> list(Pageable pageable) {
-        return glasses.findAll(pageable).map(this::summaryFor);
+        Page<GlassEntity> page = glasses.findAll(pageable);
+        Map<UUID, GlassStockSummaryResponse> summaries = summariesByGlassId(page.getContent());
+        return page.map(glass -> summaries.get(glass.getId()));
     }
 
     @PreAuthorize("hasAuthority('GLASS_READ')")
     @Transactional(readOnly = true)
     public List<GlassStockSummaryResponse> listAlerts() {
-        return glasses.findAll().stream()
-                .map(this::summaryFor)
+        List<GlassEntity> allGlasses = glasses.findAll();
+        Map<UUID, GlassStockSummaryResponse> summaries = summariesByGlassId(allGlasses);
+        return allGlasses.stream()
+                .map(glass -> summaries.get(glass.getId()))
                 .filter(summary -> summary.status() == StockStatus.LOW)
                 .toList();
     }
@@ -162,11 +168,39 @@ public class InventoryService {
         return sheets.findByIdForUpdate(sheetId).orElseThrow(() -> new ResourceNotFoundException("Chapa"));
     }
 
+    private Map<UUID, GlassStockSummaryResponse> summariesByGlassId(List<GlassEntity> glassList) {
+        if (glassList.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> glassIds = glassList.stream().map(GlassEntity::getId).toList();
+        Map<UUID, BigDecimal> areasByGlassId = sheets.sumRemainingAreaByGlassIds(glassIds).stream()
+                .collect(Collectors.toMap(
+                        GlassSheetRepository.GlassAreaSum::getGlassId,
+                        row -> normalizeArea(row.getTotalRemainingAreaM2())));
+        Map<UUID, BigDecimal> minimumsByGlassId = settings.findAllById(glassIds).stream()
+                .collect(Collectors.toMap(
+                        GlassStockSettingEntity::getGlassId,
+                        GlassStockSettingEntity::getMinimumAreaM2));
+        return glassList.stream()
+                .collect(Collectors.toMap(
+                        GlassEntity::getId,
+                        glass -> buildSummary(
+                                glass,
+                                areasByGlassId.getOrDefault(glass.getId(), ZERO),
+                                minimumsByGlassId.get(glass.getId())),
+                        (first, ignored) -> first));
+    }
+
     private GlassStockSummaryResponse summaryFor(GlassEntity glass) {
         BigDecimal availableAreaM2 = normalizeArea(sheets.sumRemainingAreaByGlassId(glass.getId()));
         BigDecimal minimumAreaM2 = findMinimumArea(glass.getId());
-        return GlassStockSummaryResponse.from(glass, availableAreaM2, minimumAreaM2,
-                statusFor(availableAreaM2, minimumAreaM2));
+        return buildSummary(glass, availableAreaM2, minimumAreaM2);
+    }
+
+    private GlassStockSummaryResponse buildSummary(
+            GlassEntity glass, BigDecimal availableAreaM2, BigDecimal minimumAreaM2) {
+        return GlassStockSummaryResponse.from(
+                glass, availableAreaM2, minimumAreaM2, statusFor(availableAreaM2, minimumAreaM2));
     }
 
     private BigDecimal findMinimumArea(UUID glassId) {
