@@ -1,7 +1,8 @@
 import { Link, NavLink } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { BarChart2, Boxes, Home, Layers, LayoutDashboard, LogOut, Package, Shield, Users } from 'lucide-react'
 import { useAuth } from '../../features/auth/hooks/use-auth'
+import './AppShell.css'
 
 function ShellLink({ to, icon, children }: Readonly<{ to: string; icon: ReactNode; children: ReactNode }>) {
   return <NavLink to={to} end={to === '/'}>
@@ -12,14 +13,25 @@ function ShellLink({ to, icon, children }: Readonly<{ to: string; icon: ReactNod
 
 export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const { logout, user } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuId = useId()
+  const menuButton = useRef<HTMLButtonElement>(null)
   return <main className="workflow-page">
     <div className="workflow-page__aurora" aria-hidden="true" />
-    <header className="workflow-header">
+    <header className="workflow-header workflow-header--compact" onKeyDown={(event) => {
+      if (event.key === 'Escape' && menuOpen) {
+        setMenuOpen(false)
+        menuButton.current?.focus()
+      }
+    }}>
       <Link className="brand brand--compact" to="/dashboard">
         <img src="/glazr-fav-icon.png" alt="Glazr Logo" className="brand__logo brand__logo--compact" />
         <span>Glazr</span>
       </Link>
-      <nav aria-label="Navegação principal">
+      <button className="workflow-header__menu" ref={menuButton} type="button"
+        aria-controls={menuId} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>Menu</button>
+      <nav id={menuId} className={menuOpen ? 'is-open' : ''} aria-label="Navegação principal"
+        onClick={() => setMenuOpen(false)}>
         <ShellLink to="/" icon={<Home size={15} />}>Página Inicial</ShellLink>
         <ShellLink to="/dashboard" icon={<LayoutDashboard size={15} />}>Painel</ShellLink>
         {user?.permissions.includes('USER_READ') ? <ShellLink to="/admin/users" icon={<Users size={15} />}>Funcionários</ShellLink> : null}

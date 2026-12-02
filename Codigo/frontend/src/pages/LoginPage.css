@@ -76,6 +76,13 @@
   background: var(--color-surface);
 }
 
+@media (max-width: 55.999rem) {
+  .login-page { align-content: start; }
+  .login-page__intro { min-height: auto; align-items: flex-start; padding: 1rem 1.25rem; }
+  .login-page__message { display: none; }
+  .login-page__access { align-items: flex-start; padding-top: 1.5rem; }
+}
+
 @media (min-width: 56rem) {
   .login-page {
     grid-template-columns: minmax(28rem, 1.08fr) minmax(26rem, 0.92fr);
