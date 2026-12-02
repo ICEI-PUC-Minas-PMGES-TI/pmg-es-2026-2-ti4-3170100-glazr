@@ -32,10 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-<<<<<<< HEAD
-=======
 import java.util.Map;
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -63,8 +60,6 @@ class AuthorizationMatrixIntegrationTest {
     private static final String MISSING_ID = "11111111-1111-1111-1111-111111111111";
     private static final String ADMIN_PROFILE_ID = "00000000-0000-0000-0000-000000000001";
 
-<<<<<<< HEAD
-=======
     private static final Map<String, ExpectedResponse> EXPECTED_RESPONSES = Map.ofEntries(
             expected("csrf token", 200),
             expected("authentication configuration", 200),
@@ -116,7 +111,6 @@ class AuthorizationMatrixIntegrationTest {
             expected("inventory sheet cut", 404, "RESOURCE_NOT_FOUND")
     );
 
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
     private static final List<EndpointCase> ENDPOINTS = List.of(
             publicEndpoint("csrf token", HttpMethod.GET, "/api/v1/auth/csrf", null),
             publicEndpoint("authentication configuration", HttpMethod.GET, "/api/v1/auth/config", null),
@@ -251,10 +245,7 @@ class AuthorizationMatrixIntegrationTest {
         registry.add("glazr.bootstrap.admin.email", () -> "admin@authorization.glazr");
         registry.add("glazr.bootstrap.admin.password", () -> "frase senha autorização");
         registry.add("glazr.bootstrap.admin.name", () -> "Administrador de Autorização");
-<<<<<<< HEAD
-=======
         registry.add("glazr.google-auth-enabled", () -> "false");
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
     }
 
     @Autowired
@@ -282,11 +273,8 @@ class AuthorizationMatrixIntegrationTest {
                 .collect(Collectors.toSet());
 
         assertThat(catalogued).containsExactlyInAnyOrderElementsOf(registered);
-<<<<<<< HEAD
-=======
         assertThat(EXPECTED_RESPONSES.keySet()).containsExactlyInAnyOrderElementsOf(
                 ENDPOINTS.stream().map(EndpointCase::name).toList());
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
     }
 
     @ParameterizedTest(name = "{0}")
@@ -295,11 +283,7 @@ class AuthorizationMatrixIntegrationTest {
         var result = mockMvc.perform(requestFor(endpoint));
 
         if (endpoint.access() == AccessLevel.PUBLIC) {
-<<<<<<< HEAD
-            result.andExpect(this::hasNoSecurityRejection);
-=======
             result.andExpect(expectedResponse(endpoint));
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
         } else {
             result.andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -315,11 +299,7 @@ class AuthorizationMatrixIntegrationTest {
             result.andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         } else {
-<<<<<<< HEAD
-            result.andExpect(this::hasNoSecurityRejection);
-=======
             result.andExpect(expectedResponse(endpoint));
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
         }
     }
 
@@ -327,11 +307,7 @@ class AuthorizationMatrixIntegrationTest {
     @MethodSource("endpoints")
     void callerWithTheExactRequiredAuthoritiesCrossesTheSecurityBoundary(EndpointCase endpoint) throws Exception {
         mockMvc.perform(requestFor(endpoint).with(authenticationFor(endpoint.authorities())))
-<<<<<<< HEAD
-                .andExpect(this::hasNoSecurityRejection);
-=======
                 .andExpect(expectedResponse(endpoint));
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
     }
 
     @ParameterizedTest(name = "{0}; missing {1}")
@@ -402,11 +378,7 @@ class AuthorizationMatrixIntegrationTest {
         }
 
         var user = new AuthenticatedUser(userId, "authorization-" + compactId + "@example.invalid",
-<<<<<<< HEAD
-                "Usuário de autorização", true, "EMPLOYEE", List.of(), sortedAuthorities, List.of());
-=======
                 "Usuário de autorização", true, "EMPLOYEE", List.of(), sortedAuthorities, List.of(), 0L);
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
         var principal = new GlazrUserPrincipal(user);
         var grantedAuthorities = sortedAuthorities.stream().map(SimpleGrantedAuthority::new).toList();
         var token = UsernamePasswordAuthenticationToken.authenticated(principal, null, grantedAuthorities);
@@ -417,16 +389,6 @@ class AuthorizationMatrixIntegrationTest {
         return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 
-<<<<<<< HEAD
-    private void hasNoSecurityRejection(org.springframework.test.web.servlet.MvcResult result) throws Exception {
-        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .as("security response for %s %s", result.getRequest().getMethod(), result.getRequest().getRequestURI())
-                .doesNotContain("\"code\":\"AUTHENTICATION_REQUIRED\"")
-                .doesNotContain("\"code\":\"ACCESS_DENIED\"")
-                .doesNotContain("\"code\":\"INVALID_CSRF_TOKEN\"");
-    }
-
-=======
     private org.springframework.test.web.servlet.ResultMatcher expectedResponse(EndpointCase endpoint) {
         ExpectedResponse expected = EXPECTED_RESPONSES.get(endpoint.name());
         assertThat(expected).as("Expected response for %s", endpoint).isNotNull();
@@ -454,7 +416,6 @@ class AuthorizationMatrixIntegrationTest {
 
     private record ExpectedResponse(int status, String code) { }
 
->>>>>>> 798f9e1e460b37bd0399874653a94ae818ff1cb0
     private boolean isGlazrApiController(HandlerMethod handler) {
         return handler.getBeanType().getPackageName().startsWith("com.glazr")
                 && handler.getMethod().getDeclaringClass().getSimpleName().endsWith("Controller");
