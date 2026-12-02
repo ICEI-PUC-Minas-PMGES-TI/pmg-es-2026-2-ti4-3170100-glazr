@@ -49,6 +49,17 @@ beforeEach(() => {
   )
 })
 
+it('distingue variantes de mesmo nome na tabela do gráfico de área', async () => {
+  server.use(http.get('http://localhost/api/v1/inventory/glasses', () => HttpResponse.json({ content: [
+    { glassId: 'a1', glassName: 'Temperado', thicknessMm: 8, finish: 'Lapidado', color: 'Incolor', glassActive: true, availableAreaM2: 3.5, minimumAreaM2: 4, status: 'LOW' },
+    { glassId: 'a2', glassName: 'Temperado', thicknessMm: 10, finish: 'Bisotê', color: 'Fumê', glassActive: true, availableAreaM2: 12, minimumAreaM2: 5, status: 'OK' },
+  ] })))
+  window.history.replaceState({}, '', '/analytics')
+  render(<App />)
+  expect(await screen.findByText('Temperado · 8 mm · Lapidado · Incolor')).toBeInTheDocument()
+  expect(screen.getByText('Temperado · 10 mm · Bisotê · Fumê')).toBeInTheDocument()
+})
+
 it('summarizes inventory and catalog data on the analytics page', async () => {
   window.history.replaceState({}, '', '/analytics')
   render(<App />)

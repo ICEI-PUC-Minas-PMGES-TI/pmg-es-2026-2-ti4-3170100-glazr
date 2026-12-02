@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 
 import { App } from './App'
@@ -102,6 +102,7 @@ it('registers a sheet receipt with the authenticated CSRF flow', async () => {
   render(<App />)
 
   expect(await screen.findByText('Vidro Temperado Incolor')).toBeInTheDocument()
+  await user.click(screen.getByText('Receber chapas'))
   await user.clear(screen.getByLabelText('Quantidade de chapas'))
   await user.type(screen.getByLabelText('Quantidade de chapas'), '2')
   await user.type(screen.getByLabelText('Observação do recebimento'), 'Compra semanal')
@@ -153,6 +154,7 @@ it('registers a manual cut and displays the calculated yield', async () => {
   render(<App />)
 
   await screen.findByText('Vidro Temperado Incolor')
+  await user.click(screen.getByRole('heading', { name: 'Registrar corte' }))
   await user.type(screen.getByLabelText('Largura da peça'), '1000')
   await user.type(screen.getByLabelText('Altura da peça'), '1000')
   await user.type(screen.getByLabelText('Sobra útil em metros quadrados'), '2.5')
@@ -169,11 +171,16 @@ it('registers a manual cut and displays the calculated yield', async () => {
 
 it('shows the low-stock summary on the dashboard', async () => {
   server.use(
-    http.get('http://localhost/api/v1/inventory/glasses/alerts', () => HttpResponse.json([lowStock])),
+    http.get('http://localhost/api/v1/inventory/glasses/alerts', async () => {
+      await delay(100)
+      return HttpResponse.json([lowStock])
+    }),
   )
   window.history.replaceState({}, '', '/dashboard')
   render(<App />)
 
+  expect(await screen.findByText('Carregando alertas de estoque...')).toBeInTheDocument()
+  expect(screen.queryByText('Nenhum tipo de vidro atingiu o estoque mínimo.')).not.toBeInTheDocument()
   expect(await screen.findByText(/1 tipo\(s\) de vidro/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Ver estoque' })).toHaveAttribute('href', '/inventory')
 })

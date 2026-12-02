@@ -9,13 +9,17 @@ export function UserSummary() {
   const { user } = useAuth()
   const [lowStock, setLowStock] = useState<ReadonlyArray<GlassStockSummary>>([])
   const [alertsUnavailable, setAlertsUnavailable] = useState(false)
+  const [alertsLoading, setAlertsLoading] = useState(true)
   const canReadInventory = user?.permissions.includes('GLASS_READ') ?? false
 
   useEffect(() => {
     if (!canReadInventory) return
+    let current = true
     void listLowStockAlerts()
-      .then((items) => setLowStock(items))
-      .catch(() => setAlertsUnavailable(true))
+      .then((items) => { if (current) setLowStock(items) })
+      .catch(() => { if (current) setAlertsUnavailable(true) })
+      .finally(() => { if (current) setAlertsLoading(false) })
+    return () => { current = false }
   }, [canReadInventory])
 
   if (!user) return null
@@ -42,9 +46,10 @@ export function UserSummary() {
             <p className="eyebrow">Estoque</p>
             <h2 id="inventory-alerts-title">Alertas de estoque</h2>
           </div>
-          {alertsUnavailable ? <p>Não foi possível consultar os alertas de estoque agora.</p> : null}
-          {!alertsUnavailable && lowStock.length === 0 ? <p>Nenhum tipo de vidro atingiu o estoque mínimo.</p> : null}
-          {!alertsUnavailable && lowStock.length > 0 ? <div className="inventory-dashboard__alerts">
+          {alertsLoading ? <p role="status">Carregando alertas de estoque...</p> : null}
+          {!alertsLoading && alertsUnavailable ? <p>Não foi possível consultar os alertas de estoque agora.</p> : null}
+          {!alertsLoading && !alertsUnavailable && lowStock.length === 0 ? <p>Nenhum tipo de vidro atingiu o estoque mínimo.</p> : null}
+          {!alertsLoading && !alertsUnavailable && lowStock.length > 0 ? <div className="inventory-dashboard__alerts">
             <span className="inventory-dashboard__alert-icon">
             <AlertTriangle size={20} aria-hidden="true" /></span>
             <p><strong>{lowStock.length} tipo(s) de vidro</strong> estão no estoque mínimo ou abaixo dele.</p>

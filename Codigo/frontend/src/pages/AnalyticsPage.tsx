@@ -182,7 +182,10 @@ export function AnalyticsPage() {
     .filter((item) => item.availableAreaM2 > 0)
     .sort((a, b) => b.availableAreaM2 - a.availableAreaM2)
     .slice(0, MAX_GLASSES_IN_AREA_CHART)
-    .map((item) => ({ label: item.glassName, value: item.availableAreaM2 })), [inventory])
+    .map((item) => ({
+      label: `${item.glassName} · ${item.thicknessMm} mm · ${item.finish} · ${item.color}`,
+      value: item.availableAreaM2,
+    })), [inventory])
 
   const stockByStatus = useMemo(() => STATUS_ORDER
     .map((status) => ({
@@ -240,7 +243,7 @@ export function AnalyticsPage() {
                     <BarGradient id="bar-area" colors={chartGradients.area} />
                     <CartesianGrid horizontal={false} stroke={GRID_COLOR} />
                     <XAxis type="number" tick={{ fill: AXIS_COLOR, fontSize: 12 }} tickFormatter={(value: number) => areaFormatter.format(value)} />
-                    <YAxis type="category" dataKey="label" width={150} tick={{ fill: AXIS_COLOR, fontSize: 12 }} />
+                    <YAxis type="category" dataKey="label" width={150} tick={{ fill: AXIS_COLOR, fontSize: 12 }} tickFormatter={(label: string) => label.length > 24 ? `${label.slice(0, 23)}…` : label} />
                     <Tooltip cursor={{ fill: CURSOR_FILL }} contentStyle={tooltipStyle} formatter={tooltipFormatter(formatArea, 'Área disponível')} />
                     <Bar dataKey="value" fill="url(#bar-area)" barSize={18} radius={[0, 8, 8, 0]} />
                   </BarChart>

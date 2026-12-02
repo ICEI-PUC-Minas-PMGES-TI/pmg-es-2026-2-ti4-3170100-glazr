@@ -299,7 +299,7 @@ export function InventoryGlassPage() {
 
   return (
     <AppShell>
-      <section className="workflow-card">
+      <section className="workflow-card inventory-detail">
         <div style={{ gap: "1rem", display: "flex", flexDirection: "column" }}>
           <Link
             className="button button--secondary"
@@ -354,11 +354,63 @@ export function InventoryGlassPage() {
           </p>
         ) : null}
 
+        <section className="inventory-section">
+          <div className="inventory-section__header">
+            <h2>Chapas</h2>
+            <span>{sheets.length} registrada(s)</span>
+          </div>
+          {sheets.length === 0 ? (
+            <p className="inventory-empty">
+              Nenhuma chapa foi recebida para este vidro.
+            </p>
+          ) : (
+            <table className="data-table inventory-sheets-table" aria-label="Chapas do vidro">
+              <thead>
+                <tr>
+                  <th>Dimensões</th>
+                  <th>Área original</th>
+                  <th>Saldo</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheets.map((sheet) => (
+                  <tr
+                    className={
+                      sheet.id === selectedSheetId
+                        ? "inventory-row-selected"
+                        : ""
+                    }
+                    key={sheet.id}
+                  >
+                    <td data-label="Dimensões">
+                      {sheet.originalWidthMm} × {sheet.originalHeightMm} mm
+                    </td>
+                    <td data-label="Área original">{areaFormatter.format(sheet.originalAreaM2)} m²</td>
+                    <td data-label="Saldo">{areaFormatter.format(sheet.remainingAreaM2)} m²</td>
+                    <td data-label="Status">
+                      <span
+                        className={`badge ${sheet.status === "AVAILABLE" ? "badge--active" : "badge--inactive"}`}
+                      >
+                        {sheet.status === "AVAILABLE"
+                          ? "Disponível"
+                          : "Esgotada"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
         {canManage ? (
           <div className="inventory-actions-grid">
-            <section className="inventory-action-panel">
+            <details className="inventory-action-panel">
+              <summary>
               <SlidersHorizontal size={18} aria-hidden="true" />
               <h2>Estoque mínimo</h2>
+              </summary>
               <form className="workflow-form" onSubmit={submitMinimum}>
                 <label>
                   Limite em m²
@@ -381,10 +433,12 @@ export function InventoryGlassPage() {
                   Salvar mínimo
                 </button>
               </form>
-            </section>
-            <section className="inventory-action-panel">
+            </details>
+            <details className="inventory-action-panel">
+              <summary>
               <PackagePlus size={18} aria-hidden="true" />
               <h2>Receber chapas</h2>
+              </summary>
               <form className="workflow-form" onSubmit={submitReceipt}>
                 <div className="inventory-field-grid">
                   <label>
@@ -445,10 +499,12 @@ export function InventoryGlassPage() {
                   Registrar recebimento
                 </button>
               </form>
-            </section>
-            <section className="inventory-action-panel">
+            </details>
+            <details className="inventory-action-panel">
+              <summary>
               <ClipboardPenLine size={18} aria-hidden="true" />
               <h2>Ajustar saldo</h2>
+              </summary>
               <form className="workflow-form" onSubmit={submitAdjustment}>
                 <label>
                   Chapa
@@ -500,10 +556,12 @@ export function InventoryGlassPage() {
                   Registrar ajuste
                 </button>
               </form>
-            </section>
-            <section className="inventory-action-panel">
+            </details>
+            <details className="inventory-action-panel">
+              <summary>
               <Scissors size={18} aria-hidden="true" />
               <h2>Registrar corte</h2>
+              </summary>
               <form className="workflow-form" onSubmit={submitCut}>
                 <label>
                   Chapa
@@ -582,59 +640,10 @@ export function InventoryGlassPage() {
                   Registrar corte
                 </button>
               </form>
-            </section>
+            </details>
           </div>
         ) : null}
 
-        <section className="inventory-section">
-          <div className="inventory-section__header">
-            <h2>Chapas</h2>
-            <span>{sheets.length} registrada(s)</span>
-          </div>
-          {sheets.length === 0 ? (
-            <p className="inventory-empty">
-              Nenhuma chapa foi recebida para este vidro.
-            </p>
-          ) : (
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Dimensões</th>
-                  <th>Área original</th>
-                  <th>Saldo</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sheets.map((sheet) => (
-                  <tr
-                    className={
-                      sheet.id === selectedSheetId
-                        ? "inventory-row-selected"
-                        : ""
-                    }
-                    key={sheet.id}
-                  >
-                    <td>
-                      {sheet.originalWidthMm} × {sheet.originalHeightMm} mm
-                    </td>
-                    <td>{areaFormatter.format(sheet.originalAreaM2)} m²</td>
-                    <td>{areaFormatter.format(sheet.remainingAreaM2)} m²</td>
-                    <td>
-                      <span
-                        className={`badge ${sheet.status === "AVAILABLE" ? "badge--active" : "badge--inactive"}`}
-                      >
-                        {sheet.status === "AVAILABLE"
-                          ? "Disponível"
-                          : "Esgotada"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
 
         <section className="inventory-section">
           <div className="inventory-section__header">
