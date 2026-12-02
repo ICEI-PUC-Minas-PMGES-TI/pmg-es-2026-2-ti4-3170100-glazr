@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/hooks/use-auth";
 import {
@@ -13,32 +13,39 @@ import {
 import { AppShell } from "../shared/components/AppShell";
 import { currencyFormatter } from "../shared/format/formatters";
 import "./WorkflowPages.css";
+import "./KitCatalog.css";
 import { Pencil, Trash2 } from "lucide-react";
 
 const VISIBLE_COMPONENTS = 4;
 
 function KitComponentsList({ components }: { components: KitSummary["components"] }) {
   const [expanded, setExpanded] = useState(false);
+  const id = useId();
   const hiddenCount = components.length - VISIBLE_COMPONENTS;
-  const visible = expanded ? components : components.slice(0, VISIBLE_COMPONENTS);
 
   return (
     <div className="kit-components">
-      {visible.map((component, index) => (
-        <span className="badge kit-components__item" key={index} title={component.name}>
-          <span className="kit-components__name">
-            {component.quantity}× {component.name}
-          </span>
-        </span>
-      ))}
+      {expanded ? (
+        <ul id={id} className="kit-components__details">
+          {components.map((component, index) => <li key={index}>
+            <span>{component.quantity}×</span>
+            <span>{component.name}{component.notes ? <small>{component.notes}</small> : null}</span>
+          </li>)}
+        </ul>
+      ) : <p id={id} className="kit-components__summary">
+        {components.slice(0, VISIBLE_COMPONENTS).map((component, index) => (
+          <Fragment key={index}>{index ? ', ' : ''}<span>{component.quantity}× {component.name}</span></Fragment>
+        ))}{hiddenCount > 0 ? '…' : ''}
+      </p>}
       {hiddenCount > 0 ? (
         <button
           type="button"
           className="kit-components__toggle"
           aria-expanded={expanded}
+          aria-controls={id}
           onClick={() => setExpanded((current) => !current)}
         >
-          {expanded ? "Mostrar menos" : `+${hiddenCount} ${hiddenCount === 1 ? "componente" : "componentes"}`}
+          {expanded ? "Mostrar menos" : `Ver ${components.length} componentes`}
         </button>
       ) : null}
     </div>
@@ -51,11 +58,13 @@ export function AdminKitsPage() {
   const [kits, setKits] = useState<KitSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
     return listKits()
       .then((page) => setKits(page.content))
-      .catch(() => setError("Não foi possível carregar os kits."));
+      .catch(() => setError("Não foi possível carregar os kits."))
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -112,7 +121,7 @@ export function AdminKitsPage() {
 
   return (
     <AppShell>
-      <section className="workflow-card">
+      <section className="workflow-card kit-catalog">
         <div className="workflow-actions">
           <div>
             <p className="eyebrow">Administração</p>
@@ -128,10 +137,13 @@ export function AdminKitsPage() {
         {error ? (
           <p className="workflow-feedback workflow-error" role="alert">
             {error}
+            <button className="button button--secondary" type="button" onClick={() => {
+              setLoading(true); setError(null); void load()
+            }}>Tentar novamente</button>
           </p>
         ) : null}
 
-        <table className="data-table kits-table">
+        <table className="data-table kits-table" aria-label="Catálogo de kits" aria-busy={loading}>
           <colgroup>
             <col className="kits-table__kit" />
             <col className="kits-table__price" />
@@ -147,7 +159,7 @@ export function AdminKitsPage() {
             </tr>
           </thead>
           <tbody>
-            {kits.length === 0 ? (
+            {loading ? <tr><td colSpan={4}>Carregando kits...</td></tr> : error ? null : kits.length === 0 ? (
               <tr>
                 <td
                   colSpan={4}
@@ -159,16 +171,16 @@ export function AdminKitsPage() {
             ) : (
               kits.map((kit) => (
                 <tr key={kit.id}>
-                  <td>
+                  <td className="kits-table__name">
                     <div className="kits-table__identity">
                       <strong>{kit.name}</strong>
-                      <span className="badge">{kit.color}</span>
+                      <span className="kits-table__color">{kit.color}</span>
                     </div>
                   </td>
                   <td className="kits-table__number">
                     <strong>{currencyFormatter.format(kit.price)}</strong>
                   </td>
-                  <td>
+                  <td className="kits-table__components">
                     <KitComponentsList components={kit.components} />
                   </td>
                   <td className="kits-table__center">

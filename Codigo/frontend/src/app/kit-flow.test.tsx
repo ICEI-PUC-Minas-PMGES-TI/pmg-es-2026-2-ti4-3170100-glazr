@@ -63,6 +63,26 @@ it('lista kits com cor, preço e componentes para quem tem KIT_READ', async () =
   expect(screen.getByText('1× Ferragem')).toBeInTheDocument()
 })
 
+it('expande oito componentes e preserva nomes completos e quantidades', async () => {
+  const components = Array.from({ length: 8 }, (_, index) => ({
+    name: `Componente ${index + 1} com nome completo`, quantity: index + 1, notes: null,
+  }))
+  server.use(http.get('http://localhost/api/v1/kits', () =>
+    HttpResponse.json({ content: [{ ...existingKits[0], components }] }),
+  ))
+  window.history.replaceState({}, '', '/admin/kits')
+  const user = userEvent.setup()
+  render(<App />)
+  const expand = await screen.findByRole('button', { name: 'Ver 8 componentes' })
+  expect(expand).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByText('Componente 8 com nome completo')).not.toBeInTheDocument()
+  await user.click(expand)
+  expect(screen.getByText('Componente 8 com nome completo')).toBeInTheDocument()
+  expect(screen.getByText('8×')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Mostrar menos' }))
+  expect(screen.queryByText('Componente 8 com nome completo')).not.toBeInTheDocument()
+})
+
 it('cadastra kit com componentes enviando CSRF e mostra confirmação', async () => {
   let createdBody: Record<string, unknown> | undefined
   server.use(
