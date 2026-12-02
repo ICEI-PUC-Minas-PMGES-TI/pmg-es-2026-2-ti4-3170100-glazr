@@ -49,8 +49,8 @@ public class GlassService {
     @PreAuthorize("hasAuthority('GLASS_READ')")
     @Transactional(readOnly = true)
     public Page<GlassResponse> list(String query, BigDecimal thicknessMm, String finish, Boolean active, Pageable pageable) {
-        String cleanQuery = (query != null && !query.isBlank()) ? query.strip() : null;
-        String cleanFinish = (finish != null && !finish.isBlank()) ? finish.strip() : null;
+        String cleanQuery = normalizeFilter(query);
+        String cleanFinish = normalizeFilter(finish);
         Page<GlassEntity> result = glasses.search(cleanQuery, thicknessMm, cleanFinish, active, pageable);
         return result.map(GlassResponse::from);
     }
@@ -94,6 +94,10 @@ public class GlassService {
         }
         glasses.delete(glass);
         glasses.flush();
+    }
+
+    private String normalizeFilter(String value) {
+        return value != null && !value.isBlank() ? value.strip() : null;
     }
 
     private GlassEntity requireGlass(UUID id) {
