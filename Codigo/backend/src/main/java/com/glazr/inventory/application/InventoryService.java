@@ -26,12 +26,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 public class InventoryService {
 
-    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(6);
+    private static final int AREA_SCALE = 6;
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(AREA_SCALE);
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
     private final GlassRepository glasses;
@@ -52,14 +56,18 @@ public class InventoryService {
     @PreAuthorize("hasAuthority('GLASS_READ')")
     @Transactional(readOnly = true)
     public Page<GlassStockSummaryResponse> list(Pageable pageable) {
-        return glasses.findAll(pageable).map(this::summaryFor);
+        Page<GlassEntity> page = glasses.findAll(pageable);
+        Map<UUID, GlassStockSummaryResponse> summaries = summariesByGlassId(page.getContent());
+        return page.map(glass -> summaries.get(glass.getId()));
     }
 
     @PreAuthorize("hasAuthority('GLASS_READ')")
     @Transactional(readOnly = true)
     public List<GlassStockSummaryResponse> listAlerts() {
-        return glasses.findAll().stream()
-                .map(this::summaryFor)
+        List<GlassEntity> allGlasses = glasses.findAll();
+        Map<UUID, GlassStockSummaryResponse> summaries = summariesByGlassId(allGlasses);
+        return allGlasses.stream()
+                .map(glass -> summaries.get(glass.getId()))
                 .filter(summary -> summary.status() == StockStatus.LOW)
                 .toList();
     }
@@ -99,7 +107,7 @@ public class InventoryService {
     @Transactional
     public List<GlassSheetResponse> receive(UUID glassId, ReceiveSheetsRequest request, UUID performedByUserId) {
         requireGlass(glassId);
-        List<GlassSheetEntity> receivedSheets = java.util.stream.IntStream.range(0, request.quantity())
+        List<GlassSheetEntity> receivedSheets = IntStream.range(0, request.quantity())
                 .mapToObj(ignored -> GlassSheetEntity.create(
                         glassId, request.widthMm(), request.heightMm(), clock.instant()))
                 .toList();
@@ -129,37 +137,85 @@ public class InventoryService {
     public ManualCutResponse cut(UUID sheetId, UpdateSheetStockRequest.Cut request, UUID performedByUserId) {
         GlassSheetEntity sheet = requireSheetForUpdate(sheetId);
         BigDecimal previousRemainingAreaM2 = sheet.getRemainingAreaM2();
+        CutCalculation calculation = calculateCut(previousRemainingAreaM2, request);
+
+        sheet.updateRemainingArea(calculation.usableRemainderAreaM2(), clock.instant());
+        StockMovementEntity movement = StockMovementEntity.manualCut(
+                sheet, previousRemainingAreaM2, request.pieceWidthMm(), request.pieceHeightMm(),
+                calculation.pieceAreaM2(), calculation.lossAreaM2(), request.notes(),
+                performedByUserId, clock.instant());
+        movements.save(movement);
+        return ManualCutResponse.from(sheet, movement, calculation.yieldPercent());
+    }
+
+    private CutCalculation calculateCut(BigDecimal availableAreaM2, UpdateSheetStockRequest.Cut request) {
         BigDecimal pieceAreaM2 = GlassSheetEntity.calculateArea(request.pieceWidthMm(), request.pieceHeightMm());
-        BigDecimal usableRemainderAreaM2 = request.usableRemainderAreaM2().setScale(6, RoundingMode.HALF_UP);
+        BigDecimal usableRemainderAreaM2 = request.usableRemainderAreaM2().setScale(AREA_SCALE, RoundingMode.HALF_UP);
         BigDecimal consumedAreaM2 = pieceAreaM2.add(usableRemainderAreaM2);
-        if (consumedAreaM2.compareTo(previousRemainingAreaM2) > 0) {
+        if (consumedAreaM2.compareTo(availableAreaM2) > 0) {
             throw new IllegalArgumentException("Peça e sobra útil não podem superar o saldo disponível da chapa");
         }
-        BigDecimal lossAreaM2 = previousRemainingAreaM2.subtract(consumedAreaM2);
-        sheet.updateRemainingArea(usableRemainderAreaM2, clock.instant());
-        StockMovementEntity movement = StockMovementEntity.manualCut(
-                sheet, previousRemainingAreaM2, request.pieceWidthMm(), request.pieceHeightMm(), pieceAreaM2,
-                lossAreaM2, request.notes(), performedByUserId, clock.instant());
-        movements.save(movement);
-        return ManualCutResponse.from(sheet, movement, yieldPercent(pieceAreaM2, lossAreaM2));
+        BigDecimal lossAreaM2 = availableAreaM2.subtract(consumedAreaM2);
+        BigDecimal yield = yieldPercent(pieceAreaM2, lossAreaM2);
+        return new CutCalculation(pieceAreaM2, usableRemainderAreaM2, lossAreaM2, yield);
+    }
+
+    private GlassEntity requireGlass(UUID id) {
+        return glasses.findById(id).orElseThrow(() -> new ResourceNotFoundException("Vidro"));
+    }
+
+    private GlassSheetEntity requireSheetForUpdate(UUID sheetId) {
+        return sheets.findByIdForUpdate(sheetId).orElseThrow(() -> new ResourceNotFoundException("Chapa"));
+    }
+
+    private Map<UUID, GlassStockSummaryResponse> summariesByGlassId(List<GlassEntity> glassList) {
+        if (glassList.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> glassIds = glassList.stream().map(GlassEntity::getId).toList();
+        Map<UUID, BigDecimal> areasByGlassId = sheets.sumRemainingAreaByGlassIds(glassIds).stream()
+                .collect(Collectors.toMap(
+                        GlassSheetRepository.GlassAreaSum::getGlassId,
+                        row -> normalizeArea(row.getTotalRemainingAreaM2())));
+        Map<UUID, BigDecimal> minimumsByGlassId = settings.findAllById(glassIds).stream()
+                .collect(Collectors.toMap(
+                        GlassStockSettingEntity::getGlassId,
+                        GlassStockSettingEntity::getMinimumAreaM2));
+        return glassList.stream()
+                .collect(Collectors.toMap(
+                        GlassEntity::getId,
+                        glass -> buildSummary(
+                                glass,
+                                areasByGlassId.getOrDefault(glass.getId(), ZERO),
+                                minimumsByGlassId.get(glass.getId())),
+                        (first, ignored) -> first));
     }
 
     private GlassStockSummaryResponse summaryFor(GlassEntity glass) {
         BigDecimal availableAreaM2 = normalizeArea(sheets.sumRemainingAreaByGlassId(glass.getId()));
-        BigDecimal minimumAreaM2 = settings.findById(glass.getId())
+        BigDecimal minimumAreaM2 = findMinimumArea(glass.getId());
+        return buildSummary(glass, availableAreaM2, minimumAreaM2);
+    }
+
+    private GlassStockSummaryResponse buildSummary(
+            GlassEntity glass, BigDecimal availableAreaM2, BigDecimal minimumAreaM2) {
+        return GlassStockSummaryResponse.from(
+                glass, availableAreaM2, minimumAreaM2, statusFor(availableAreaM2, minimumAreaM2));
+    }
+
+    private BigDecimal findMinimumArea(UUID glassId) {
+        return settings.findById(glassId)
                 .map(GlassStockSettingEntity::getMinimumAreaM2)
                 .orElse(null);
-        return GlassStockSummaryResponse.from(glass, availableAreaM2, minimumAreaM2,
-                statusFor(availableAreaM2, minimumAreaM2));
+    }
+
+    private BigDecimal normalizeArea(BigDecimal area) {
+        return area == null ? ZERO : area;
     }
 
     private StockStatus statusFor(BigDecimal availableAreaM2, BigDecimal minimumAreaM2) {
         if (minimumAreaM2 == null) return StockStatus.UNCONFIGURED;
         return availableAreaM2.compareTo(minimumAreaM2) <= 0 ? StockStatus.LOW : StockStatus.OK;
-    }
-
-    private BigDecimal normalizeArea(BigDecimal area) {
-        return area == null ? ZERO : area;
     }
 
     private BigDecimal yieldPercent(BigDecimal pieceAreaM2, BigDecimal lossAreaM2) {
@@ -169,11 +225,10 @@ public class InventoryService {
                 .divide(processedAreaM2, 2, RoundingMode.HALF_UP);
     }
 
-    private GlassSheetEntity requireSheetForUpdate(UUID sheetId) {
-        return sheets.findByIdForUpdate(sheetId).orElseThrow(() -> new ResourceNotFoundException("Chapa"));
-    }
-
-    private GlassEntity requireGlass(UUID id) {
-        return glasses.findById(id).orElseThrow(() -> new ResourceNotFoundException("Vidro"));
-    }
+    private record CutCalculation(
+            BigDecimal pieceAreaM2,
+            BigDecimal usableRemainderAreaM2,
+            BigDecimal lossAreaM2,
+            BigDecimal yieldPercent
+    ) {}
 }

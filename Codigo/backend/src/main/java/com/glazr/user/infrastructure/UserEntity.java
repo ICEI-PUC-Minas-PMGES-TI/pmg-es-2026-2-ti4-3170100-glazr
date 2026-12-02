@@ -1,14 +1,14 @@
 package com.glazr.user.infrastructure;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
-import com.glazr.user.domain.EmailAddress;
 import com.glazr.user.domain.AccountType;
+import com.glazr.user.domain.EmailAddress;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Id;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
@@ -48,6 +48,8 @@ public class UserEntity {
     private Instant updatedAt;
     @Version
     private long version;
+    @Column(name = "authorization_version", nullable = false)
+    private long authorizationVersion;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_access_profiles",
@@ -118,6 +120,11 @@ public class UserEntity {
         updatedAt = now;
     }
 
+    public void rotateAuthorizationVersion(Instant now) {
+        authorizationVersion++;
+        updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getDisplayName() { return displayName; }
@@ -128,5 +135,6 @@ public class UserEntity {
     public Instant getLastLoginAt() { return lastLoginAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public long getAuthorizationVersion() { return authorizationVersion; }
     public Set<AccessProfileEntity> getAccessProfiles() { return Set.copyOf(accessProfiles); }
 }

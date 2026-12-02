@@ -2,17 +2,19 @@ package com.glazr.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.glazr.configuration.BootstrapCredentials;
 import com.glazr.authentication.application.AuthenticationFailedException;
 import com.glazr.authentication.application.AuthenticationService;
+import com.glazr.configuration.BootstrapCredentials;
+import com.glazr.mail.application.EmployeeInvitationMessage;
+import com.glazr.mail.application.EmployeeMailSender;
+import com.glazr.mail.application.PasswordResetMessage;
 import com.glazr.user.application.AdministratorBootstrapService;
 import com.glazr.user.application.LastActiveAdministratorException;
 import com.glazr.user.application.UserManagementService;
-import com.glazr.mail.application.EmployeeInvitationMessage;
-import com.glazr.mail.application.EmployeeMailSender;
 import jakarta.servlet.http.Cookie;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,8 +33,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.UUID;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,16 +44,15 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.verify;
-import org.mockito.ArgumentCaptor;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -104,7 +105,7 @@ class BackendIntegrationTest {
                 where access_profile_id = '00000000-0000-0000-0000-000000000001'
                 """, Integer.class);
 
-        assertThat(migrations).isEqualTo(9);
+        assertThat(migrations).isEqualTo(10);
         assertThat(permissions).isEqualTo(18);
         assertThat(adminPermissions).isEqualTo(18);
         assertThat(jdbc.queryForObject("""
@@ -166,7 +167,8 @@ class BackendIntegrationTest {
         mvc.perform(get("/api/v1/auth/me").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(ADMIN_EMAIL))
-                .andExpect(jsonPath("$.permissions.length()").value(18));
+                .andExpect(jsonPath("$.permissions.length()").value(18))
+                .andExpect(jsonPath("$.authorizationVersion").doesNotExist());
         assertThat(jdbc.queryForObject("select count(*) from spring_session", Integer.class)).isPositive();
 
         mvc.perform(post("/api/v1/auth/logout").cookie(session).with(csrf()))
@@ -283,7 +285,7 @@ class BackendIntegrationTest {
     }
 
     @Test
-    void administratorCreatesUserAndDeactivationRevokesTheExistingSession() throws Exception {
+    void authorizationChangesAndDeactivationRevokeExistingSessions() throws Exception {
         Cookie adminSession = login(ADMIN_EMAIL, ADMIN_PASSWORD);
         String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -326,14 +328,120 @@ class BackendIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
 
+        mvc.perform(put("/api/v1/access-profiles/{id}", profile.get("id").asText())
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"OPERADOR_%s","description":"Integração","active":true,
+                                 "permissionKeys":["USER_READ","PERMISSION_READ"]}
+                                """.formatted(suffix)))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(1L);
+        mvc.perform(get("/api/v1/auth/me").cookie(operatorSession))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+
+        Cookie sessionWithPermissions = login(operatorEmail, operatorPassword);
+        mvc.perform(get("/api/v1/permissions").cookie(sessionWithPermissions))
+                .andExpect(status().isOk());
+
+        UUID sellerProfileId = jdbc.queryForObject(
+                "select id from access_profiles where name = 'VENDEDOR'", UUID.class);
+        mvc.perform(patch("/api/v1/users/{id}", operator.get("id").asText())
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accessProfileIds\":[\"" + sellerProfileId + "\"]}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(2L);
+        mvc.perform(get("/api/v1/auth/me").cookie(sessionWithPermissions))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+
+        Cookie sellerSession = login(operatorEmail, operatorPassword);
+        mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profiles[0]").value("VENDEDOR"));
+
         mvc.perform(patch("/api/v1/users/{id}/status", operator.get("id").asText())
                         .cookie(adminSession).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/auth/me").cookie(operatorSession))
+        assertThat(jdbc.queryForObject("select authorization_version from users where id = ?",
+                Long.class, UUID.fromString(operator.get("id").asText()))).isEqualTo(3L);
+        mvc.perform(get("/api/v1/auth/me").cookie(sellerSession))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void emailChangeRevokesInvitationAndResetIssuedToThePreviousAddress() throws Exception {
+        Cookie adminSession = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String oldEmail = "old-" + suffix + "@glazr.local";
+        String newEmail = "new-" + suffix + "@glazr.local";
+        UUID profileId = jdbc.queryForObject(
+                "select id from access_profiles where name = 'VENDEDOR'", UUID.class);
+        MvcResult created = mvc.perform(post("/api/v1/users")
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","displayName":"Pessoa","accessProfileIds":["%s"]}
+                                """.formatted(oldEmail, profileId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID userId = UUID.fromString(objectMapper.readTree(created.getResponse().getContentAsByteArray())
+                .get("id").asText());
+        ArgumentCaptor<EmployeeInvitationMessage> invitation =
+                ArgumentCaptor.forClass(EmployeeInvitationMessage.class);
+        verify(mailSender).sendInvitation(invitation.capture());
+
+        mvc.perform(post("/api/v1/auth/password-reset/request").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + oldEmail + "\"}"))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<PasswordResetMessage> reset = ArgumentCaptor.forClass(PasswordResetMessage.class);
+        verify(mailSender, org.mockito.Mockito.timeout(2000)).sendPasswordReset(reset.capture());
+
+        mvc.perform(patch("/api/v1/users/{id}", userId)
+                        .cookie(adminSession).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + newEmail + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(newEmail))
+                .andExpect(jsonPath("$.invitationStatus").value("REVOKED"));
+
+        mvc.perform(post("/api/v1/invitations/inspect").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + invitation.getValue().rawToken() + "\"}"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("INVITATION_REVOKED"));
+        mvc.perform(post("/api/v1/invitations/accept-with-password").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","password":"uma frase senha segura"}
+                                """.formatted(invitation.getValue().rawToken())))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("INVITATION_REVOKED"));
+        mvc.perform(post("/api/v1/auth/password-reset/complete").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","newPassword":"uma frase senha segura"}
+                                """.formatted(reset.getValue().rawToken())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_RESET_INVALID"));
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from employee_invitations where user_id = ? and revoked_at is not null",
+                Integer.class, userId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from password_reset_requests where user_id = ? and revoked_at is not null",
+                Integer.class, userId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from user_password_credentials where user_id = ?",
+                Integer.class, userId)).isZero();
     }
 
     @Test
@@ -346,6 +454,35 @@ class BackendIntegrationTest {
                         .param("sort", "displayName,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].email").value(hasItem(ADMIN_EMAIL)));
+    }
+
+    @Test
+    void administratorListsExistingInactiveEmployeeWithProfileAndAuthenticationMethod() throws Exception {
+        Cookie adminSession = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String email = "existing-" + UUID.randomUUID() + "@example.invalid";
+        UUID userId = insertUser(email, "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW");
+        jdbc.update("update users set active = false where id = ?", userId);
+        UUID profileId = jdbc.queryForObject("select id from access_profiles where name = 'VENDEDOR'", UUID.class);
+        jdbc.update("insert into user_access_profiles (user_id, access_profile_id) values (?, ?)", userId, profileId);
+        try {
+            mvc.perform(get("/api/v1/users").cookie(adminSession)
+                            .param("size", "100").param("sort", "displayName,asc"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[*].email").value(hasItem(email)));
+            mvc.perform(get("/api/v1/users").cookie(adminSession)
+                            .param("size", "100").param("sort", "displayName,asc")
+                            .param("query", email).param("active", "false"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].email").value(email))
+                    .andExpect(jsonPath("$.content[0].active").value(false))
+                    .andExpect(jsonPath("$.content[0].accountType").value("EMPLOYEE"))
+                    .andExpect(jsonPath("$.content[0].authenticationMethods[0]").value("PASSWORD"))
+                    .andExpect(jsonPath("$.content[0].accessProfiles[0].name").value("VENDEDOR"));
+        } finally {
+            jdbc.update("delete from user_access_profiles where user_id = ?", userId);
+            jdbc.update("delete from users where id = ?", userId);
+        }
     }
 
     @Test

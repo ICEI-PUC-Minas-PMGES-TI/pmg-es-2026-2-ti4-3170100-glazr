@@ -4,11 +4,13 @@ import com.glazr.accessprofile.api.AccessProfileRequest;
 import com.glazr.accessprofile.api.AccessProfileResponse;
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
 import com.glazr.accessprofile.infrastructure.AccessProfileRepository;
+import com.glazr.authentication.application.UserAuthorizationChanged;
 import com.glazr.permission.infrastructure.PermissionEntity;
 import com.glazr.permission.infrastructure.PermissionRepository;
 import com.glazr.shared.exception.ConflictException;
 import com.glazr.shared.exception.ResourceNotFoundException;
 import com.glazr.user.infrastructure.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,13 +29,15 @@ public class AccessProfileService {
     private final AccessProfileRepository profiles;
     private final PermissionRepository permissions;
     private final UserRepository users;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public AccessProfileService(AccessProfileRepository profiles, PermissionRepository permissions,
-                                UserRepository users, Clock clock) {
+                                UserRepository users, ApplicationEventPublisher events, Clock clock) {
         this.profiles = profiles;
         this.permissions = permissions;
         this.users = users;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -68,9 +72,20 @@ public class AccessProfileService {
         AccessProfileEntity profile = requireProfile(id);
         if (profile.isSystemProfile()) throw protectedProfile();
         rejectDuplicateName(request.name(), id);
-        profile.replace(request.name(), request.description(), request.active(),
-                resolvePermissions(request.permissionKeys()), clock.instant());
-        return AccessProfileResponse.from(profiles.saveAndFlush(profile));
+        String previousName = profile.getName();
+        boolean previousActive = profile.isActive();
+        Set<String> previousPermissions = permissionKeys(profile);
+        Set<PermissionEntity> resolvedPermissions = resolvePermissions(request.permissionKeys());
+        var now = clock.instant();
+        profile.replace(request.name(), request.description(), request.active(), resolvedPermissions, now);
+        AccessProfileResponse response = AccessProfileResponse.from(profiles.saveAndFlush(profile));
+        if (!previousName.equals(profile.getName()) || previousActive != profile.isActive()
+                || !previousPermissions.equals(permissionKeys(profile))) {
+            users.rotateAuthorizationVersionsByProfileId(id, now);
+            Set<UUID> affectedUsers = new HashSet<>(users.findIdsByAccessProfileId(id));
+            if (!affectedUsers.isEmpty()) events.publishEvent(new UserAuthorizationChanged(affectedUsers));
+        }
+        return response;
     }
 
     @PreAuthorize("hasAuthority('ACCESS_PROFILE_DELETE')")
@@ -78,7 +93,7 @@ public class AccessProfileService {
     public void delete(UUID id) {
         AccessProfileEntity profile = requireProfile(id);
         if (profile.isSystemProfile()) throw protectedProfile();
-        if (users.countByAccessProfilesId(id) > 0) {
+        if (users.existsByAccessProfilesId(id)) {
             throw new ConflictException("ACCESS_PROFILE_IN_USE", "O perfil está associado a usuários");
         }
         profiles.delete(profile);
@@ -100,6 +115,10 @@ public class AccessProfileService {
     private void rejectDuplicateName(String name, UUID currentId) {
         profiles.findByNameIgnoreCase(name.strip()).filter(profile -> !profile.getId().equals(currentId))
                 .ifPresent(profile -> { throw new ConflictException("DUPLICATE_ACCESS_PROFILE", "Já existe um perfil com este nome"); });
+    }
+
+    private Set<String> permissionKeys(AccessProfileEntity profile) {
+        return profile.getPermissions().stream().map(PermissionEntity::getKey).collect(java.util.stream.Collectors.toSet());
     }
 
     private ConflictException protectedProfile() {

@@ -1,29 +1,28 @@
 package com.glazr.authentication.application;
 
+import com.glazr.credential.application.AuthenticationMethodResolver;
+import com.glazr.credential.infrastructure.PasswordCredentialRepository;
 import com.glazr.user.infrastructure.UserEntity;
 import com.glazr.user.infrastructure.UserRepository;
-import com.glazr.credential.domain.AuthenticationMethod;
-import com.glazr.credential.infrastructure.ExternalIdentityEntity;
-import com.glazr.credential.infrastructure.ExternalIdentityRepository;
-import com.glazr.credential.infrastructure.PasswordCredentialRepository;
-import java.time.Clock;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.util.UUID;
 
 @Service
 public class AuthenticationTransaction {
 
     private final UserRepository users;
     private final PasswordCredentialRepository credentials;
-    private final ExternalIdentityRepository externalIdentities;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final Clock clock;
 
     public AuthenticationTransaction(UserRepository users, PasswordCredentialRepository credentials,
-                                     ExternalIdentityRepository externalIdentities, Clock clock) {
+                                     AuthenticationMethodResolver authenticationMethods, Clock clock) {
         this.users = users;
         this.credentials = credentials;
-        this.externalIdentities = externalIdentities;
+        this.authenticationMethods = authenticationMethods;
         this.clock = clock;
     }
 
@@ -47,10 +46,6 @@ public class AuthenticationTransaction {
         }
         user.recordSuccessfulLogin(now);
         users.save(user);
-        var methods = java.util.EnumSet.of(AuthenticationMethod.PASSWORD);
-        if (externalIdentities.existsByUserIdAndProvider(user.getId(), ExternalIdentityEntity.GOOGLE)) {
-            methods.add(AuthenticationMethod.GOOGLE);
-        }
-        return AuthenticatedUserFactory.from(user, methods);
+        return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }
 }

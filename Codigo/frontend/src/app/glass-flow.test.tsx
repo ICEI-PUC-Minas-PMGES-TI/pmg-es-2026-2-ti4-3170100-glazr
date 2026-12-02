@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
 
 import { server } from '../test/server'
@@ -98,7 +98,41 @@ it('lista vidros com contadores, busca em tempo real e filtros de espessura e ac
   expect(screen.queryByText('Vidro Temperado Incolor')).not.toBeInTheDocument()
 })
 
-it('cadastra novo vidro com seletores rápidos e envia payload correto', async () => {
+it('distingue carregamento, falha e nova tentativa no catálogo', async () => {
+  let fail = true
+  server.use(http.get('http://localhost/api/v1/glasses', async () => {
+    await delay(80)
+    return fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ content: mockGlasses })
+  }))
+  window.history.replaceState({}, '', '/glasses')
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText('Carregando vidros...')).toBeInTheDocument()
+  expect(screen.queryByText(/Nenhum vidro/)).not.toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os vidros')
+  fail = false
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+  expect(await screen.findByText('Vidro Temperado Incolor')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('limpa os filtros e mantém o catálogo acessível somente para leitura', async () => {
+  server.use(http.get('http://localhost/api/v1/auth/me', () =>
+    HttpResponse.json({ ...adminUser, permissions: ['GLASS_READ'] }),
+  ))
+  window.history.replaceState({}, '', '/glasses')
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText('Vidro Temperado Incolor')
+  await user.selectOptions(screen.getByLabelText('Filtrar por espessura'), '8')
+  expect(screen.queryByText('Vidro Laminado Fumê')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+  expect(screen.getByText('Vidro Laminado Fumê')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Ações para/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Novo vidro' })).not.toBeInTheDocument()
+})
+
+it('cadastra novo vidro com seletor de espessura e envia payload correto', async () => {
   let createdBody: Record<string, unknown> | undefined
   server.use(
     http.post('http://localhost/api/v1/glasses', async ({ request }) => {
@@ -126,7 +160,7 @@ it('cadastra novo vidro com seletores rápidos e envia payload correto', async (
   render(<App />)
 
   await user.type(await screen.findByPlaceholderText('Ex: Vidro Temperado, Vidro Laminado, etc.'), 'Vidro Aramado')
-  await user.click(screen.getByRole('button', { name: '6 mm' }))
+  await user.selectOptions(screen.getByLabelText('Espessura (mm)'), '6')
   await user.click(screen.getByRole('button', { name: 'Cadastrar vidro' }))
 
   expect(await screen.findByText('Vidro cadastrado com sucesso no catálogo!')).toBeInTheDocument()
@@ -137,6 +171,25 @@ it('cadastra novo vidro com seletores rápidos e envia payload correto', async (
     color: 'Incolor',
     pricePerSquareMeter: 150,
   })
+})
+
+it('preserva a espessura personalizada ao editar um vidro', async () => {
+  const glass = { ...mockGlasses[0], thicknessMm: 4.5 }
+  let updated: Record<string, unknown> | undefined
+  server.use(
+    http.get(`http://localhost/api/v1/glasses/${glass.id}`, () => HttpResponse.json(glass)),
+    http.patch(`http://localhost/api/v1/glasses/${glass.id}`, async ({ request }) => {
+      updated = await request.json() as Record<string, unknown>
+      return HttpResponse.json({ ...glass, ...updated })
+    }),
+  )
+  window.history.replaceState({}, '', `/glasses/${glass.id}/edit`)
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByLabelText('Espessura personalizada (mm)')).toHaveValue(4.5)
+  await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+  expect(await screen.findByText('Vidro atualizado com sucesso no catálogo!')).toBeInTheDocument()
+  expect(updated?.thicknessMm).toBe(4.5)
 })
 
 it('edita vidro e exibe mensagem de duplicidade em caso de conflito', async () => {

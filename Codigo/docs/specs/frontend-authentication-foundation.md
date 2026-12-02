@@ -39,11 +39,11 @@ frontend/src/
 
 ## Fluxo de sessão
 
-Na inicialização, o provider consulta `GET /api/v1/auth/me` uma única vez e mantém `loading` até a resposta. `401` estabelece estado anônimo sem alerta técnico; sucesso estabelece o usuário autenticado. O guard envia visitantes para `/login` e a rota de login envia usuários autenticados para `/`.
+Na inicialização, o provider consulta `GET /api/v1/auth/me` uma única vez e mantém `loading` até a resposta. `401` estabelece estado anônimo sem alerta técnico; sucesso estabelece o usuário autenticado. O guard envia visitantes para `/login` guardando `pathname + search` em `state.from`. Após o login, o frontend restaura apenas destino interno, preservando a query, descartando fragmento e rejeitando rotas públicas ou URLs externas; sem destino válido, usa `/dashboard`.
 
 Login e logout obtêm um token por `GET /api/v1/auth/csrf` imediatamente antes da mutação. O header é definido pelo `headerName` recebido, todas as requisições usam `credentials: "include"` e nenhuma credencial ou token é persistido no navegador. Login bem-sucedido usa o usuário retornado pela própria API. Logout trata `204` como sucesso e limpa o estado local; uma sessão já expirada também termina no login.
 
-O cliente HTTP converte Problem Details em `ApiError`. A interface traduz códigos esperados para mensagens seguras em português. `AUTHENTICATION_FAILED` nunca diferencia conta inexistente, inativa ou bloqueada. Erros de rede recebem mensagem separada e `401` em chamadas autenticadas remove a sessão local.
+O cliente HTTP converte Problem Details em `ApiError`. A interface traduz códigos esperados para mensagens seguras em português. `AUTHENTICATION_FAILED` nunca diferencia conta inexistente, inativa ou bloqueada. Erros de rede recebem mensagem separada. `401` em chamada autenticada publica uma falha global; o provider limpa o usuário, muda para `unauthenticated` e exibe sessão expirada. Login, logout, bootstrap de `/auth/me`, CSRF, configuração, convite, reset e início público do Google suprimem esse evento para não confundir fluxo público com expiração de sessão.
 
 ## Interface
 

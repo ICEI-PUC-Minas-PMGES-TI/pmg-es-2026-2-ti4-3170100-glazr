@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, it } from 'vitest'
@@ -181,4 +181,85 @@ it('edita dados e trata proteção contra desativação do último administrador
   expect(
     await screen.findByText('Não é possível inativar ou remover o perfil do último administrador ativo do sistema.'),
   ).toBeInTheDocument()
+})
+
+it('agrupa as ações de cada funcionário em um menu', async () => {
+  let resendCalled = false
+  server.use(
+    http.post('http://localhost/api/v1/users/2f5fb5d7-37ba-4e15-9d72-186da2db78d1/invitation/resend', () => {
+      resendCalled = true
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  window.history.replaceState({}, '', '/admin/users')
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Ações para Administrador do Sistema' }))
+  expect(screen.getByRole('menuitem', { name: 'Editar' })).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: 'Inativar' })).toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Reenviar convite' })).not.toBeInTheDocument()
+
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Ações para Administrador do Sistema' })).toHaveFocus()
+
+  await user.click(screen.getByRole('button', { name: 'Ações para Vendedor Exemplo' }))
+  expect(screen.getByRole('menuitem', { name: 'Revogar convite' })).toBeInTheDocument()
+  await user.click(screen.getByRole('menuitem', { name: 'Reenviar convite' }))
+
+  expect(await screen.findByText('Convite reenviado para vendedor@glazr.local.')).toBeInTheDocument()
+  expect(resendCalled).toBe(true)
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+})
+
+it('abre a edição do funcionário pelo menu de ações', async () => {
+  server.use(
+    http.get('http://localhost/api/v1/users/3f5fb5d7-37ba-4e15-9d72-186da2db78d2', () => HttpResponse.json(mockUsers[2])),
+  )
+  window.history.replaceState({}, '', '/admin/users')
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: 'Ações para Funcionario Inativo' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Editar' }))
+
+  expect(await screen.findByRole('heading', { name: 'Editar funcionário' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/admin/users/3f5fb5d7-37ba-4e15-9d72-186da2db78d2/edit')
+})
+
+it('trata sessão expirada e retorna à listagem original após novo login', async () => {
+  let usersRequests = 0
+  server.use(
+    http.get('http://localhost/api/v1/users', () => {
+      usersRequests += 1
+      if (usersRequests === 1) {
+        return HttpResponse.json(
+          { code: 'AUTHENTICATION_REQUIRED', detail: 'Autenticação necessária' },
+          { status: 401 },
+        )
+      }
+      return HttpResponse.json({ content: mockUsers })
+    }),
+    http.get('http://localhost/api/v1/auth/config', () => HttpResponse.json({ googleEnabled: false })),
+    http.post('http://localhost/api/v1/auth/login', () => HttpResponse.json(adminUser)),
+  )
+  window.history.replaceState({}, '', '/admin/users?status=ACTIVE')
+  const user = userEvent.setup()
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Acesse sua conta' })).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Sua sessão expirou. Entre novamente.')
+  expect(window.location.pathname).toBe('/login')
+
+  await user.type(screen.getByLabelText('E-mail'), 'admin@glazr.local')
+  await user.type(screen.getByLabelText('Senha'), 'senha-local-segura')
+  await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+  expect(await screen.findByText('Administrador do Sistema')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(window.location.pathname).toBe('/admin/users')
+    expect(window.location.search).toBe('?status=ACTIVE')
+    expect(usersRequests).toBe(2)
+  })
 })

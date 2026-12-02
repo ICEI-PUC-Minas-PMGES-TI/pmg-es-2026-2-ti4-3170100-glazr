@@ -2,10 +2,9 @@ package com.glazr.google.application;
 
 import com.glazr.authentication.application.AuthenticatedUser;
 import com.glazr.authentication.application.AuthenticatedUserFactory;
-import com.glazr.credential.domain.AuthenticationMethod;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.infrastructure.ExternalIdentityEntity;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
-import com.glazr.credential.infrastructure.PasswordCredentialRepository;
 import com.glazr.invitation.domain.InvitationStatus;
 import com.glazr.invitation.infrastructure.EmployeeInvitationEntity;
 import com.glazr.invitation.infrastructure.EmployeeInvitationRepository;
@@ -14,29 +13,28 @@ import com.glazr.user.domain.AccountType;
 import com.glazr.user.domain.EmailAddress;
 import com.glazr.user.infrastructure.UserEntity;
 import com.glazr.user.infrastructure.UserRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.util.EnumSet;
 import java.util.UUID;
 
 @Service
 public class GoogleIdentityService {
     private final UserRepository users;
     private final ExternalIdentityRepository identities;
-    private final PasswordCredentialRepository passwords;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final EmployeeInvitationRepository invitations;
     private final Clock clock;
 
     public GoogleIdentityService(UserRepository users, ExternalIdentityRepository identities,
-                                 PasswordCredentialRepository passwords,
+                                 AuthenticationMethodResolver authenticationMethods,
                                  EmployeeInvitationRepository invitations, Clock clock) {
         this.users = users;
         this.identities = identities;
-        this.passwords = passwords;
+        this.authenticationMethods = authenticationMethods;
         this.invitations = invitations;
         this.clock = clock;
     }
@@ -50,12 +48,18 @@ public class GoogleIdentityService {
         ExternalIdentityEntity identity = identities
                 .findByProviderAndSubjectForUpdate(ExternalIdentityEntity.GOOGLE, subject).orElse(null);
         UserEntity user;
+        EmployeeInvitationEntity invitation;
         if (identity != null) {
             user = requireEligibleLocked(identity.getUserId());
             if (!user.getEmail().equals(email)) throw emailMismatch();
             if (expectedUserId != null && !expectedUserId.equals(user.getId())) throw alreadyLinked();
+            invitation = lockInvitationIfPresent(invitationId);
+            validateInvitation(user.getId(), invitation);
         } else {
-            user = resolveExpectedUser(email, invitationId, expectedUserId);
+            EmployeeInvitationEntity observedInvitation = findInvitationIfPresent(invitationId);
+            user = resolveExpectedUser(email, observedInvitation, expectedUserId);
+            invitation = lockInvitationIfPresent(invitationId);
+            validateInvitation(user.getId(), invitation);
             ExternalIdentityEntity existingForUser = identities
                     .findByUserIdAndProviderForUpdate(user.getId(), ExternalIdentityEntity.GOOGLE).orElse(null);
             if (existingForUser != null && !existingForUser.getSubject().equals(subject)) throw alreadyLinked();
@@ -71,17 +75,23 @@ public class GoogleIdentityService {
             }
         }
         identity.recordLogin(now);
-        consumeInvitationIfPresent(user.getId(), invitationId, now);
-        EnumSet<AuthenticationMethod> methods = EnumSet.of(AuthenticationMethod.GOOGLE);
-        if (passwords.existsById(user.getId())) methods.add(AuthenticationMethod.PASSWORD);
-        return AuthenticatedUserFactory.from(user, methods);
+        consumeInvitation(user.getId(), invitation, now);
+        return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }
 
-    private UserEntity resolveExpectedUser(String email, UUID invitationId, UUID expectedUserId) {
+    private EmployeeInvitationEntity findInvitationIfPresent(UUID invitationId) {
+        return invitationId == null ? null : invitations.findById(invitationId)
+                .orElseThrow(this::authenticationFailed);
+    }
+
+    private EmployeeInvitationEntity lockInvitationIfPresent(UUID invitationId) {
+        return invitationId == null ? null : invitations.findByIdForUpdate(invitationId)
+                .orElseThrow(this::authenticationFailed);
+    }
+
+    private UserEntity resolveExpectedUser(String email, EmployeeInvitationEntity invitation, UUID expectedUserId) {
         UUID targetId = expectedUserId;
-        if (invitationId != null) {
-            EmployeeInvitationEntity invitation = invitations.findByIdForUpdate(invitationId)
-                    .orElseThrow(this::authenticationFailed);
+        if (invitation != null) {
             if (invitation.statusAt(clock.instant()) != InvitationStatus.PENDING) throw authenticationFailed();
             targetId = invitation.getUserId();
         }
@@ -98,13 +108,17 @@ public class GoogleIdentityService {
         return user;
     }
 
-    private void consumeInvitationIfPresent(UUID userId, UUID invitationId, java.time.Instant now) {
-        if (invitationId != null) {
-            EmployeeInvitationEntity invitation = invitations.findByIdForUpdate(invitationId)
-                    .orElseThrow(this::authenticationFailed);
-            if (!invitation.getUserId().equals(userId) || invitation.statusAt(now) != InvitationStatus.PENDING) {
-                throw authenticationFailed();
-            }
+    private void validateInvitation(UUID userId, EmployeeInvitationEntity invitation) {
+        if (invitation != null
+                && (!invitation.getUserId().equals(userId)
+                || invitation.statusAt(clock.instant()) != InvitationStatus.PENDING)) {
+            throw authenticationFailed();
+        }
+    }
+
+    private void consumeInvitation(UUID userId, EmployeeInvitationEntity invitation, java.time.Instant now) {
+        if (invitation != null) {
+            validateInvitation(userId, invitation);
             invitation.consume(now);
         }
     }

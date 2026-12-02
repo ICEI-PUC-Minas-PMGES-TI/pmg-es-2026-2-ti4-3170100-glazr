@@ -1,5 +1,7 @@
 package com.glazr.authentication.application;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.io.Serializable;
 import java.util.List;
 import java.util.UUID;
@@ -12,6 +14,7 @@ public record AuthenticatedUser(
         String accountType,
         List<String> profiles,
         List<String> permissions,
-        List<String> authenticationMethods
+        List<String> authenticationMethods,
+        @JsonIgnore long authorizationVersion
 ) implements Serializable {
 }

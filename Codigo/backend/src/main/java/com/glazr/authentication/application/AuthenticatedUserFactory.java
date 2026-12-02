@@ -1,12 +1,12 @@
 package com.glazr.authentication.application;
 
 import com.glazr.accessprofile.infrastructure.AccessProfileEntity;
-import com.glazr.permission.infrastructure.PermissionEntity;
 import com.glazr.credential.domain.AuthenticationMethod;
+import com.glazr.permission.infrastructure.PermissionEntity;
 import com.glazr.user.infrastructure.UserEntity;
 
-import java.util.List;
 import java.util.Collection;
+import java.util.List;
 import java.util.TreeSet;
 
 public final class AuthenticatedUserFactory {
@@ -25,6 +25,7 @@ public final class AuthenticatedUserFactory {
                 });
         List<String> authenticationMethods = methods.stream().map(Enum::name).sorted().toList();
         return new AuthenticatedUser(user.getId(), user.getEmail(), user.getDisplayName(), user.isActive(),
-                user.getAccountType().name(), List.copyOf(profiles), List.copyOf(permissions), authenticationMethods);
+                user.getAccountType().name(), List.copyOf(profiles), List.copyOf(permissions), authenticationMethods,
+                user.getAuthorizationVersion());
     }
 }

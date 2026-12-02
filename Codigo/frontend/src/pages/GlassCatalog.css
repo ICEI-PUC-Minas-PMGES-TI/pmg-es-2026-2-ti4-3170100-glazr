@@ -1,0 +1,37 @@
+.glass-catalog-table { table-layout: fixed; }
+.glass-catalog-table td { overflow-wrap: anywhere; }
+.glass-catalog-table td[colspan] { grid-column: 1 / -1; }
+.glass-catalog-table th:first-child { width: 23%; }
+.glass-catalog-table th:last-child { width: 9rem; }
+.glass-catalog-table__actions button { white-space: nowrap; }
+.glass-catalog-table .glass-catalog-table__price { text-align: right; font-variant-numeric: tabular-nums; }
+.glass-catalog-table__summary { display: none; }
+.catalog-status { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--color-text-muted); }
+.catalog-status::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.catalog-status--active { color: #0d7058; }
+.glass-catalog .filter-search { min-width: 0; }
+.glass-catalog .item-counter { flex-basis: 100%; }
+.glass-catalog .workflow-error .button { margin-left: 0.75rem; }
+.glass-catalog .catalog-filters-toggle { display: none; }
+
+@media (max-width: 60rem) {
+  .glass-catalog { padding: 1rem; }
+  .glass-catalog .workflow-actions { align-items: center; }
+  .glass-catalog .filter-bar { margin-top: 1rem; padding: 0; border: 0; background: none; gap: 0.75rem; }
+  .glass-catalog .filter-search { max-width: none; flex-basis: 60%; }
+  .glass-catalog .catalog-filters-toggle { display: inline-flex; min-height: 2.5rem; padding: 0.4rem 0.6rem; }
+  .glass-catalog .catalog-filters { display: none; width: 100%; }
+  .glass-catalog .catalog-filters.is-open { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .glass-catalog .catalog-filters select { min-width: 0; width: 100%; }
+  .glass-catalog-table { display: block; overflow: visible; margin-top: 0.75rem; }
+  .glass-catalog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .glass-catalog-table tbody { display: grid; gap: 0.75rem; }
+  .glass-catalog-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.65rem; padding: 1rem 0; border-bottom: 1px solid var(--color-border); }
+  .glass-catalog-table td { padding: 0; border: 0; min-width: 0; }
+  .glass-catalog-table__identity { grid-column: 1 / -1; }
+  .glass-catalog-table__summary { display: block; margin-top: 0.25rem; font-size: 0.85rem; color: var(--color-text-muted); }
+  .glass-catalog-table .glass-catalog-table__spec { display: none; }
+  .glass-catalog-table .glass-catalog-table__price { text-align: left; }
+  .glass-catalog-table__status { grid-column: 1; }
+  .glass-catalog-table__actions { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+}

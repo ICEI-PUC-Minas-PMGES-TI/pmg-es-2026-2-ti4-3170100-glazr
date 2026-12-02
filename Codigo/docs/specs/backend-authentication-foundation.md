@@ -84,7 +84,7 @@ Após autenticar, o controller troca o identificador da sessão existente (`chan
 
 Spring Session JDBC persiste sessões no PostgreSQL. O cookie chama-se `GLAZR_SESSION`, usa `HttpOnly`, `Path=/`, `SameSite=Lax` e `Secure=true` em produção; em desenvolvimento/teste o atributo Secure é configurável para permitir HTTP local. O timeout padrão é oito horas e pode ser alterado por `GLAZR_SESSION_TIMEOUT` em formato de duração (`8h`, por exemplo).
 
-Um filtro posterior à carga do contexto consulta o usuário de cada sessão autenticada, rejeita e invalida a sessão caso a conta esteja ausente/inativa e recompõe as authorities com as permissões efetivas atuais. A desativação também exclui as sessões encontradas por principal via Spring Session. Assim, desativação e mudanças de perfil têm efeito confiável sem esperar expiração.
+Um filtro posterior à carga do contexto faz uma consulta escalar de `authorizationVersion` para o usuário ativo de cada sessão autenticada. Conta ausente/inativa ou versão divergente da armazenada no principal invalida a sessão e responde `401`. O filtro não recarrega perfis/permissões nem recompõe authorities. Mudanças de status, e-mail ou perfis atribuídos do usuário e de nome, status ou permissões de perfil de acesso incrementam a versão e publicam `UserAuthorizationChanged`; um listener `@TransactionalEventListener(AFTER_COMMIT)` remove as sessões indexadas pelo principal dos afetados e invalida a sessão corrente quando aplicável. A versão impede que uma corrida de login/salvamento posterior ou uma falha de remoção preserve authorities antigas. A migration V10 encerra sessões antigas no upgrade e exige novo login.
 
 ## 7. CSRF e CORS
 

@@ -1,0 +1,10 @@
+.workflow-header__menu { display: none; }
+
+@media (max-width: 60rem) {
+  .workflow-header.workflow-header--compact { position: relative; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding: 0.65rem 0.85rem; }
+  .workflow-header__menu { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.4rem 0.8rem; border: 1px solid rgb(255 255 255 / 40%); border-radius: var(--radius-xs); color: white; background: transparent; cursor: pointer; font: inherit; }
+  .workflow-header.workflow-header--compact nav { display: none; grid-column: 1 / -1; justify-content: start; }
+  .workflow-header.workflow-header--compact nav.is-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workflow-header.workflow-header--compact nav a { border-radius: var(--radius-xs); min-height: 2.75rem; padding: 0.5rem; }
+  .workflow-header.workflow-header--compact .workflow-header__logout { margin: 0; min-height: 2.75rem; }
+}

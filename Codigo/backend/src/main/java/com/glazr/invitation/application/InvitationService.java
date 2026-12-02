@@ -2,8 +2,8 @@ package com.glazr.invitation.application;
 
 import com.glazr.authentication.application.AuthenticatedUser;
 import com.glazr.authentication.application.AuthenticatedUserFactory;
+import com.glazr.credential.application.AuthenticationMethodResolver;
 import com.glazr.credential.application.TemporaryTokenService;
-import com.glazr.credential.domain.AuthenticationMethod;
 import com.glazr.credential.infrastructure.ExternalIdentityEntity;
 import com.glazr.credential.infrastructure.ExternalIdentityRepository;
 import com.glazr.credential.infrastructure.PasswordCredentialEntity;
@@ -40,6 +40,7 @@ public class InvitationService {
     private final UserRepository users;
     private final PasswordCredentialRepository passwords;
     private final ExternalIdentityRepository externalIdentities;
+    private final AuthenticationMethodResolver authenticationMethods;
     private final TemporaryTokenService tokens;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
@@ -49,6 +50,7 @@ public class InvitationService {
 
     public InvitationService(EmployeeInvitationRepository invitations, UserRepository users,
                              PasswordCredentialRepository passwords, ExternalIdentityRepository externalIdentities,
+                             AuthenticationMethodResolver authenticationMethods,
                              TemporaryTokenService tokens, PasswordEncoder passwordEncoder,
                              ApplicationEventPublisher events, Clock clock,
                              @Value("${glazr.invitation-ttl:48h}") Duration ttl,
@@ -57,6 +59,7 @@ public class InvitationService {
         this.users = users;
         this.passwords = passwords;
         this.externalIdentities = externalIdentities;
+        this.authenticationMethods = authenticationMethods;
         this.tokens = tokens;
         this.passwordEncoder = passwordEncoder;
         this.events = events;
@@ -77,7 +80,7 @@ public class InvitationService {
     @PreAuthorize("hasAuthority('USER_UPDATE')")
     @Transactional
     public InvitationResponse resend(UUID userId, UUID createdByUserId) {
-        UserEntity user = requireUser(userId);
+        UserEntity user = requireUserForUpdate(userId);
         ensureNotActivated(userId);
         var now = clock.instant();
         invitations.findUsableByUserIdForUpdate(userId).ifPresent(current -> current.revoke(now));
@@ -93,7 +96,7 @@ public class InvitationService {
     @PreAuthorize("hasAuthority('USER_UPDATE')")
     @Transactional
     public InvitationResponse revoke(UUID userId) {
-        requireUser(userId);
+        requireUserForUpdate(userId);
         EmployeeInvitationEntity invitation = invitations.findUsableByUserIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Convite ativo"));
         invitation.revoke(clock.instant());
@@ -126,17 +129,23 @@ public class InvitationService {
     @Transactional
     public AuthenticatedUser acceptWithPassword(String rawToken, String password) {
         PasswordPolicy.validate(password);
-        EmployeeInvitationEntity invitation = invitations.findByTokenHashForUpdate(tokens.hash(rawToken))
+        String tokenHash = tokens.hash(rawToken);
+        EmployeeInvitationEntity observed = invitations.findByTokenHash(tokenHash)
+                .orElseThrow(this::invalid);
+        validateUsable(observed);
+        String encodedPassword = passwordEncoder.encode(password);
+        UserEntity user = requireEligibleUserForUpdate(observed.getUserId());
+        EmployeeInvitationEntity invitation = invitations.findByTokenHashForUpdate(tokenHash)
+                .filter(candidate -> candidate.getUserId().equals(user.getId()))
                 .orElseThrow(this::invalid);
         validateUsable(invitation);
-        UserEntity user = requireEligibleUser(invitation.getUserId());
         if (passwords.existsById(user.getId())) {
             throw new ConflictException("PASSWORD_CREDENTIAL_ALREADY_CONFIGURED", "A senha já foi configurada");
         }
         var now = clock.instant();
-        passwords.save(PasswordCredentialEntity.create(user.getId(), passwordEncoder.encode(password), now));
+        passwords.save(PasswordCredentialEntity.create(user.getId(), encodedPassword, now));
         invitation.consume(now);
-        return AuthenticatedUserFactory.from(user, authenticationMethods(user.getId(), true));
+        return AuthenticatedUserFactory.from(user, authenticationMethods.resolve(user.getId()));
     }
 
     private void ensureNotActivated(UUID userId) {
@@ -152,8 +161,19 @@ public class InvitationService {
         return user;
     }
 
+    private UserEntity requireEligibleUserForUpdate(UUID userId) {
+        UserEntity user = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário"));
+        if (!user.isActive() || user.getAccountType() != AccountType.EMPLOYEE) throw invalid();
+        return user;
+    }
+
     private UserEntity requireUser(UUID userId) {
         return users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
+    }
+
+    private UserEntity requireUserForUpdate(UUID userId) {
+        return users.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário"));
     }
 
     private void validateUsable(EmployeeInvitationEntity invitation) {
@@ -171,15 +191,6 @@ public class InvitationService {
 
     private InvitationException invalid() {
         return new InvitationException(HttpStatus.BAD_REQUEST, "INVITATION_INVALID", "Convite inválido");
-    }
-
-    private List<AuthenticationMethod> authenticationMethods(UUID userId, boolean passwordNowPresent) {
-        List<AuthenticationMethod> methods = new ArrayList<>();
-        if (passwordNowPresent || passwords.existsById(userId)) methods.add(AuthenticationMethod.PASSWORD);
-        if (externalIdentities.existsByUserIdAndProvider(userId, ExternalIdentityEntity.GOOGLE)) {
-            methods.add(AuthenticationMethod.GOOGLE);
-        }
-        return methods;
     }
 
     private String maskEmail(String email) {

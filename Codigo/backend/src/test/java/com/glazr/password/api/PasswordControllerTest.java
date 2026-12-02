@@ -23,7 +23,7 @@ class PasswordControllerTest {
         when(passwords.completeReset("token", "nova frase senha segura")).thenReturn(userId);
         var principal = new GlazrUserPrincipal(new AuthenticatedUser(
                 userId, "person@example.com", "Person", true, "EMPLOYEE",
-                List.of(), List.of(), List.of("PASSWORD")));
+                List.of(), List.of(), List.of("PASSWORD"), 0L));
         MockHttpServletRequest httpRequest = new MockHttpServletRequest();
         MockHttpSession session = (MockHttpSession) httpRequest.getSession();
 
