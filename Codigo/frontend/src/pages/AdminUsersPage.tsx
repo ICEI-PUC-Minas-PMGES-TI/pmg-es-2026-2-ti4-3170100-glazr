@@ -20,6 +20,7 @@ export function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
   const [profileFilter, setProfileFilter] = useState<'ALL' | 'ADMINISTRADOR' | 'VENDEDOR'>('ALL')
@@ -28,6 +29,7 @@ export function AdminUsersPage() {
     return listUsers()
       .then((page) => setUsers(page.content))
       .catch(() => setError('Não foi possível carregar os funcionários.'))
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
@@ -206,6 +208,9 @@ export function AdminUsersPage() {
         {error ? (
           <p className="workflow-feedback workflow-error" role="alert">
             {error}
+            <button className="button button--secondary" type="button" onClick={() => {
+              setLoading(true); setError(null); void load()
+            }}>Tentar novamente</button>
           </p>
         ) : null}
 
@@ -228,10 +233,10 @@ export function AdminUsersPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.length === 0 ? (
+            {loading ? <tr><td colSpan={6}>Carregando funcionários...</td></tr> : error ? null : filteredUsers.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '2rem' }}>
-                  Nenhum funcionário encontrado para os filtros selecionados.
+                  {users.length ? 'Nenhum funcionário encontrado para os filtros selecionados.' : 'Nenhum funcionário cadastrado.'}
                 </td>
               </tr>
             ) : (
@@ -248,24 +253,11 @@ export function AdminUsersPage() {
                     </span>
                   </td>
                   <td>
-                    {item.accessProfiles.map((profile) => {
-                      const isAdm = profile.name.toUpperCase() === 'ADMINISTRADOR'
-                      const isVend = profile.name.toUpperCase() === 'VENDEDOR'
-                      const badgeClass = isAdm ? 'badge--admin' : isVend ? 'badge--seller' : ''
-                      return (
-                        <span className={`badge ${badgeClass}`} key={profile.id}>
-                          {profile.name}
-                        </span>
-                      )
-                    })}
+                    {item.accessProfiles.map((profile) => profile.name).join(' · ')}
                   </td>
                   <td>
                     {item.authenticationMethods.length ? (
-                      item.authenticationMethods.map((method) => (
-                        <span className="badge" key={method}>
-                          {method === 'PASSWORD' ? 'Senha' : method === 'GOOGLE' ? 'Google' : method}
-                        </span>
-                      ))
+                      item.authenticationMethods.map((method) => method === 'PASSWORD' ? 'Senha' : method === 'GOOGLE' ? 'Google' : method).join(' · ')
                     ) : (
                       <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
                         Pendente de ativação
@@ -275,7 +267,9 @@ export function AdminUsersPage() {
                   <td>
                     {item.invitationStatus ? (
                       <>
-                        <span className="badge">{item.invitationStatus}</span>
+                        <span className={item.invitationStatus === 'PENDING' ? 'badge' : undefined}>
+                          {{ PENDING: 'Convite pendente', CONSUMED: 'Convite aceito', EXPIRED: 'Convite expirado', REVOKED: 'Convite revogado' }[item.invitationStatus] ?? item.invitationStatus}
+                        </span>
                         {item.invitationDeliveryStatus ? (
                           <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
                             <br />
