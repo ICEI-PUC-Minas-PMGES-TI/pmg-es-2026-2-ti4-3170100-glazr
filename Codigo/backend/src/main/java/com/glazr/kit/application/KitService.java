@@ -1,5 +1,6 @@
 package com.glazr.kit.application;
 
+import com.glazr.kit.api.KitComponentRequest;
 import com.glazr.kit.api.KitRequest;
 import com.glazr.kit.api.KitResponse;
 import com.glazr.kit.infrastructure.KitComponentEntity;
@@ -32,9 +33,7 @@ public class KitService {
     @Transactional
     public KitResponse create(KitRequest request) {
         rejectDuplicateName(request.name(), null);
-        List<KitComponentEntity> components = request.components().stream()
-                .map(component -> KitComponentEntity.create(component.name(), component.quantity(), component.notes()))
-                .toList();
+        List<KitComponentEntity> components = toComponents(request.components());
         KitEntity kit = KitEntity.create(request.name(), request.color(), request.price(), components, clock.instant());
         return KitResponse.from(kits.saveAndFlush(kit));
     }
@@ -57,9 +56,7 @@ public class KitService {
     public KitResponse replace(UUID id, KitRequest request) {
         KitEntity kit = requireKit(id);
         rejectDuplicateName(request.name(), id);
-        List<KitComponentEntity> components = request.components().stream()
-                .map(component -> KitComponentEntity.create(component.name(), component.quantity(), component.notes()))
-                .toList();
+        List<KitComponentEntity> components = toComponents(request.components());
         kit.replace(request.name(), request.color(), request.price(), components, clock.instant());
         return KitResponse.from(kits.saveAndFlush(kit));
     }
@@ -70,6 +67,12 @@ public class KitService {
         KitEntity kit = requireKit(id);
         kits.delete(kit);
         kits.flush();
+    }
+
+    private List<KitComponentEntity> toComponents(List<KitComponentRequest> components) {
+        return components.stream()
+                .map(component -> KitComponentEntity.create(component.name(), component.quantity(), component.notes()))
+                .toList();
     }
 
     private KitEntity requireKit(UUID id) {
