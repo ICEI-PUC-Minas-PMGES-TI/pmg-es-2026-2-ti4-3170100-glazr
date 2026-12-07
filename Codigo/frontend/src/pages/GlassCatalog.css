@@ -8,7 +8,7 @@
 .glass-catalog-table__summary { display: none; }
 .catalog-status { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--color-text-muted); }
 .catalog-status::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-.catalog-status--active { color: #0d7058; }
+.catalog-status--active { color: var(--color-success); }
 .glass-catalog .filter-search { min-width: 0; }
 .glass-catalog .item-counter { flex-basis: 100%; }
 .glass-catalog .workflow-error .button { margin-left: 0.75rem; }

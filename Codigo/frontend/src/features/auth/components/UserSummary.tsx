@@ -60,7 +60,7 @@ export function UserSummary() {
         <h2 className="section-title">Módulos do Sistema</h2>
         <div className="shortcut-grid">
           {canManageUsers ? (
-            <Link to="/admin/users" className="shortcut-card shortcut-card--violet">
+            <Link to="/admin/users" className="shortcut-card">
               <div className="shortcut-card__header">
                 <div className="shortcut-card__icon">
                   <Users size={20} strokeWidth={2} />
@@ -79,7 +79,7 @@ export function UserSummary() {
           ) : null}
 
           {canManageGlasses ? (
-            <Link to="/glasses" className="shortcut-card shortcut-card--cyan">
+            <Link to="/glasses" className="shortcut-card">
               <div className="shortcut-card__header">
                 <div className="shortcut-card__icon">
                   <Layers size={20} strokeWidth={2} />
@@ -98,7 +98,7 @@ export function UserSummary() {
           ) : null}
 
           {canReadInventory ? (
-            <Link to="/inventory" className="shortcut-card shortcut-card--amber">
+            <Link to="/inventory" className="shortcut-card">
               <div className="shortcut-card__header">
                 <div className="shortcut-card__icon">
                   <Boxes size={20} strokeWidth={2} />
@@ -117,7 +117,7 @@ export function UserSummary() {
           ) : null}
 
           {canManageKits ? (
-            <Link to="/admin/kits" className="shortcut-card shortcut-card--magenta">
+            <Link to="/admin/kits" className="shortcut-card">
               <div className="shortcut-card__header">
                 <div className="shortcut-card__icon">
                   <Package size={20} strokeWidth={2} />
@@ -135,7 +135,7 @@ export function UserSummary() {
             </Link>
           ) : null}
 
-          <Link to="/account/security" className="shortcut-card shortcut-card--emerald">
+          <Link to="/account/security" className="shortcut-card">
             <div className="shortcut-card__header">
               <div className="shortcut-card__icon">
                 <Shield size={20} strokeWidth={2} />

@@ -17,7 +17,6 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const menuId = useId()
   const menuButton = useRef<HTMLButtonElement>(null)
   return <main className="workflow-page">
-    <div className="workflow-page__aurora" aria-hidden="true" />
     <header className="workflow-header workflow-header--compact" onKeyDown={(event) => {
       if (event.key === 'Escape' && menuOpen) {
         setMenuOpen(false)

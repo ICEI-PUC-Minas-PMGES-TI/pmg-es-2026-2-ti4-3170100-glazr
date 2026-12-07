@@ -125,10 +125,10 @@
 }
 
 .form-field input:focus-visible {
-  border-color: var(--color-blue-700);
+  border-color: var(--color-blue-600);
   outline: none;
   background: #ffffff;
-  box-shadow: 0 0 0 2px rgb(127 166 201 / 30%);
+  box-shadow: 0 0 0 3px rgb(46 132 214 / 20%);
 }
 
 .login-form__feedback {

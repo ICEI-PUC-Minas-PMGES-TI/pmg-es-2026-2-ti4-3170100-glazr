@@ -88,7 +88,7 @@
 /* ── Eyebrow ── */
 .lp-eyebrow {
   margin-bottom: 0.7rem;
-  color: var(--color-blue-500);
+  color: var(--color-blue-600);
   font-family: var(--font-heading);
   font-size: 0.72rem;
   font-weight: 820;
@@ -128,13 +128,13 @@
 .lp-btn--primary {
   color: #ffffff;
   border: 1px solid rgb(255 255 255 / 20%);
-  background: linear-gradient(180deg, var(--color-blue-700) 0%, var(--color-blue-900) 100%);
-  box-shadow: 0 6px 18px rgb(47 85 127 / 28%), inset 0 1px 0 rgb(255 255 255 / 30%);
+  background: var(--gradient-primary);
+  box-shadow: 0 6px 18px rgb(29 95 167 / 28%), inset 0 1px 0 rgb(255 255 255 / 30%);
 }
 
 .lp-btn--primary:hover {
-  background: linear-gradient(180deg, var(--color-blue-900) 0%, var(--color-blue-950) 100%);
-  box-shadow: 0 10px 24px rgb(47 85 127 / 36%), inset 0 1px 0 rgb(255 255 255 / 40%);
+  background: var(--gradient-primary-hover);
+  box-shadow: 0 10px 24px rgb(29 95 167 / 36%), inset 0 1px 0 rgb(255 255 255 / 40%);
 }
 
 .lp-btn--ghost {
@@ -163,8 +163,8 @@
   overflow: hidden;
   padding: clamp(5rem, 10vw, 9rem) clamp(1rem, 4vw, 3rem) clamp(4rem, 8vw, 7rem);
   background:
-    radial-gradient(circle at 80% -5%, rgb(127 166 201 / 38%) 0 14rem, transparent 14.1rem),
-    radial-gradient(circle at 5% 110%, rgb(85 125 164 / 30%) 0 20rem, transparent 20.1rem),
+    radial-gradient(circle at 80% -5%, rgb(117 179 232 / 36%) 0 14rem, transparent 14.1rem),
+    radial-gradient(circle at 5% 110%, rgb(46 132 214 / 30%) 0 20rem, transparent 20.1rem),
     linear-gradient(155deg, var(--color-blue-950) 0%, var(--color-blue-700) 100%);
   color: #fff;
 }
@@ -330,7 +330,7 @@
 /* ── STEPS ── */
 .lp-steps-section {
   background:
-    radial-gradient(circle at 90% 10%, rgb(127 166 201 / 20%) 0 16rem, transparent 16.1rem),
+    radial-gradient(circle at 90% 10%, rgb(117 179 232 / 22%) 0 16rem, transparent 16.1rem),
     linear-gradient(150deg, var(--color-blue-950), var(--color-blue-700));
   color: #fff;
 }

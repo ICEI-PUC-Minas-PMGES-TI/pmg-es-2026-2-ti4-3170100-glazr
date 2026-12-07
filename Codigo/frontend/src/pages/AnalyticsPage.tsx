@@ -21,15 +21,14 @@ import './AnalyticsPage.css'
 
 const MAX_GLASSES_IN_AREA_CHART = 10
 
-const AXIS_COLOR = '#5f7283'
-const GRID_COLOR = '#ebe7fb'
-const CURSOR_FILL = 'rgb(124 92 255 / 8%)'
+const AXIS_COLOR = '#546b80'
+const GRID_COLOR = '#dbe9f6'
+const CURSOR_FILL = 'rgb(46 132 214 / 8%)'
 
-// Cada gráfico ganha seu gradiente, combinando com a faixa colorida do card
 const chartGradients = {
-  area: ['#0ea5c6', '#7c5cff'],
-  finish: ['#7c5cff', '#e0458f'],
-  price: ['#f2a20c', '#f2643d'],
+  area: ['#1d5fa7', '#2e84d6'],
+  finish: ['#153966', '#2573c7'],
+  price: ['#2573c7', '#4ea0e6'],
 } as const
 
 function BarGradient({ id, colors, vertical = false }: Readonly<{ id: string; colors: readonly [string, string]; vertical?: boolean }>) {
@@ -50,9 +49,9 @@ const statusLabels: Readonly<Record<StockStatus, string>> = {
 }
 
 const statusColors: Readonly<Record<StockStatus, string>> = {
-  OK: '#14a37f',
-  LOW: '#f2643d',
-  UNCONFIGURED: '#f2a20c',
+  OK: '#168061',
+  LOW: '#c63649',
+  UNCONFIGURED: '#c47f0a',
 }
 
 const STATUS_ORDER: ReadonlyArray<StockStatus> = ['OK', 'LOW', 'UNCONFIGURED']
@@ -140,9 +139,9 @@ function tooltipFormatter(format: (value: number) => string, name: string) {
 }
 
 const tooltipStyle = {
-  border: '1px solid #d9d0ff',
+  border: '1px solid #c5d9ec',
   borderRadius: 10,
-  boxShadow: '0 8px 24px rgb(91 75 240 / 15%)',
+  boxShadow: '0 8px 24px rgb(12 35 64 / 12%)',
   fontSize: '0.85rem',
 }
 

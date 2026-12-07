@@ -2,7 +2,7 @@
   min-height: 100vh;
   padding: clamp(1.25rem, 4vw, 3rem);
   background:
-    radial-gradient(circle at 90% -10%, rgb(127 166 201 / 30%), transparent 25rem),
+    radial-gradient(circle at 90% -10%, rgb(117 179 232 / 28%), transparent 25rem),
     var(--color-background);
 }
 

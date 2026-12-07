@@ -11,61 +11,51 @@
   text-rendering: optimizeLegibility;
 
   /* Cores da paleta Glazr */
-  --color-blue-950: #102a43;
-  --color-blue-900: #1e3a5f;
-  --color-blue-700: #2f557f;
-  --color-blue-500: #557da4;
-  --color-blue-300: #7fa6c9;
-  --color-blue-100: #d9e8f3;
-  --color-blue-050: #eaf2f8;
+  --color-blue-950: #0c2340;
+  --color-blue-900: #153966;
+  --color-blue-700: #1d5fa7;
+  --color-blue-600: #2573c7;
+  --color-blue-500: #2e84d6;
+  --color-blue-300: #75b3e8;
+  --color-blue-100: #d6eafb;
+  --color-blue-050: #ebf5fe;
   --color-surface: #ffffff;
-  --color-background: #f5f8fb;
-  --color-text: #172a3a;
-  --color-text-muted: #5f7283;
-  --color-border: #cddde9;
-  --color-border-subtle: rgb(205 221 233 / 45%);
-  --color-danger: #a33a48;
-  --color-danger-soft: #fcebed;
-  --color-success: #27715e;
-  --color-success-soft: #e4f3ee;
+  --color-background: #f4f8fc;
+  --color-text: #13283d;
+  --color-text-muted: #546b80;
+  --color-border: #c5d9ec;
+  --color-border-subtle: rgb(197 217 236 / 48%);
+  --color-danger: #c63649;
+  --color-danger-soft: #fdecef;
+  --color-success: #168061;
+  --color-success-soft: #e2f6ef;
+  --color-warning: #c47f0a;
+  --color-warning-soft: #fef6e4;
 
-  /* Acentos "prisma": a luz atravessando o vidro */
-  --accent-cyan: #0ea5c6;
-  --accent-cyan-soft: #e0f7fb;
-  --accent-violet: #7c5cff;
-  --accent-violet-soft: #efebff;
-  --accent-magenta: #e0458f;
-  --accent-magenta-soft: #fde9f3;
-  --accent-amber: #f2a20c;
-  --accent-amber-soft: #fff4dc;
-  --accent-coral: #f2643d;
-  --accent-coral-soft: #ffece6;
-  --accent-emerald: #14a37f;
-  --accent-emerald-soft: #ddf6ee;
-
-  --gradient-prism: linear-gradient(90deg, #0ea5c6 0%, #7c5cff 35%, #e0458f 65%, #f2a20c 100%);
-  --gradient-hero: linear-gradient(125deg, #0b2540 0%, #1e3a7a 38%, #5b3fd1 72%, #0ea5c6 120%);
-  --gradient-primary: linear-gradient(135deg, #1f6fd6 0%, #5b4bf0 100%);
-  --gradient-primary-hover: linear-gradient(135deg, #1a5fbb 0%, #4c3bd9 100%);
+  /* Gradientes dentro da paleta Glazr */
+  --gradient-accent: linear-gradient(90deg, var(--color-blue-700) 0%, var(--color-blue-500) 60%, var(--color-blue-300) 100%);
+  --gradient-hero: linear-gradient(135deg, var(--color-blue-950) 0%, var(--color-blue-900) 52%, var(--color-blue-700) 100%);
+  --gradient-primary: linear-gradient(180deg, var(--color-blue-600) 0%, var(--color-blue-700) 100%);
+  --gradient-primary-hover: linear-gradient(180deg, var(--color-blue-700) 0%, var(--color-blue-900) 100%);
 
   /* Glassmorphism & Transparências */
-  --glass-bg: rgb(255 255 255 / 75%);
-  --glass-bg-subtle: rgb(255 255 255 / 45%);
-  --glass-bg-hover: rgb(255 255 255 / 90%);
-  --glass-bg-dark: rgb(16 42 67 / 78%);
-  --glass-border: rgb(255 255 255 / 65%);
-  --glass-border-subtle: rgb(205 221 233 / 50%);
+  --glass-bg: rgb(255 255 255 / 78%);
+  --glass-bg-subtle: rgb(255 255 255 / 50%);
+  --glass-bg-hover: rgb(255 255 255 / 92%);
+  --glass-bg-dark: rgb(12 35 64 / 80%);
+  --glass-border: rgb(255 255 255 / 68%);
+  --glass-border-subtle: rgb(197 217 236 / 55%);
   --glass-border-dark: rgb(255 255 255 / 14%);
   --glass-blur: 16px;
   --glass-blur-sm: 8px;
-  --glass-shadow: 0 8px 32px 0 rgb(16 42 67 / 6%);
-  --glass-reflection: inset 0 1px 0 rgb(255 255 255 / 85%);
+  --glass-shadow: 0 8px 32px 0 rgb(12 35 64 / 7%);
+  --glass-reflection: inset 0 1px 0 rgb(255 255 255 / 88%);
 
   /* Sombras sutis */
-  --shadow-sm: 0 4px 16px rgb(23 42 58 / 6%);
-  --shadow-md: 0 8px 28px rgb(23 42 58 / 8%);
-  --shadow-lg: 0 20px 50px rgb(16 42 67 / 12%);
-  --shadow-glow: 0 0 0 1px var(--color-blue-300), 0 4px 20px rgb(47 85 127 / 18%);
+  --shadow-sm: 0 4px 16px rgb(19 40 61 / 6%);
+  --shadow-md: 0 8px 28px rgb(19 40 61 / 9%);
+  --shadow-lg: 0 20px 50px rgb(12 35 64 / 14%);
+  --shadow-glow: 0 0 0 1px var(--color-blue-300), 0 4px 20px rgb(29 95 167 / 20%);
 
   /* Micro-arredondamentos sutis (2px a 4px) */
   --radius-none: 0;
