@@ -27,11 +27,15 @@ authors:
   - family-names: Freitas
     given-names: Rafael Abras Lessa
     affiliation: PUC Minas
-  - name-suffix: Professor responsável
+  - name-suffix: Professor
     affiliation: PUC Minas
     family-names: Nhimi
     given-names: Filipe Torio Lopes Ruas
-  - name-suffix: Professor responsável
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Gomes
+    given-names: Débora Line
+  - name-suffix: Professor
     affiliation: PUC Minas
     family-names: Lacerda
     given-names: Lucca Soares de Paiva
