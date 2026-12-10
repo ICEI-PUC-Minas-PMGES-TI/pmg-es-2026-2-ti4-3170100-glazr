@@ -1,39 +1,52 @@
 cff-version: 1.2.0
-message: "Please cite this software using these metadata."
-type: software
-title: "Glazr"
-abstract: "O Glazr é um sistema web integrado para gestão de vidraçarias, projetado para otimizar e automatizar o controle operacional e comercial do negócio."
-
+message: Se você usar este software, por favor cite-o usando os metadados abaixo.
+title: Glazr
+abstract: >
+  Sistema web integrado para gestão de vidraçarias, desenvolvido como
+  Trabalho Interdisciplinar 4 do curso de Engenharia de Software da PUC
+  Minas. Otimiza o controle operacional e comercial do negócio,
+  centralizando o catálogo de produtos e acabamentos de vidros, a gestão de
+  estoque e chapas, o controle de perfis e acessos (administradores e
+  vendedores), o cálculo de orçamentos e o acompanhamento de pedidos.
 authors:
-  - family-names: "Kfuri"
-    given-names: "Caio Alves"
-  - family-names: "Dias"
-    given-names: "Guilherme Horta"
-  - family-names: "Heleno"
-    given-names: "João"
-  - family-names: "Duarte"
-    given-names: "Lucas Batista"
-  - family-names: "de Souza"
-    given-names: "Murilo Freitas"
-  - family-names: "Freitas"
-    given-names: "Rafael Abras Lessa"
-  - name-suffix: "Professor"
-    affiliation: "PUC Minas"
-    family-names: "Nhimi"
-    given-names: "Filipe Torio Lopes Ruas"
-  - name-suffix: "Professor"
-    affiliation: "PUC Minas"
-    family-names: "Lacerda"
-    given-names: "Lucca Soares de Paiva"
-
+  - family-names: Kfuri
+    given-names: Caio Alves
+    affiliation: PUC Minas
+  - family-names: Dias
+    given-names: Guilherme Horta
+    affiliation: PUC Minas
+  - family-names: Heleno
+    given-names: João
+    affiliation: PUC Minas
+  - family-names: Duarte
+    given-names: Lucas Batista
+    affiliation: PUC Minas
+  - family-names: de Souza
+    given-names: Murilo Freitas
+    affiliation: PUC Minas
+  - family-names: Freitas
+    given-names: Rafael Abras Lessa
+    affiliation: PUC Minas
+  - name-suffix: Professor responsável
+    affiliation: PUC Minas
+    family-names: Nhimi
+    given-names: Filipe Torio Lopes Ruas
+  - name-suffix: Professor responsável
+    affiliation: PUC Minas
+    family-names: Lacerda
+    given-names: Lucca Soares de Paiva
 keywords:
-  - "Vidraçaria"
-  - "Gestão de projetos"
-  - "Orçamentos"
-  - "Sistema de gestão"
-  - "Aplicação web"
-
-repository-code: "https://github.com/ICEI-PUC-Minas-PMGES-TI/pmg-es-2026-2-ti4-3170100-glazr"
+  - vidraçaria
+  - orçamentos
+  - controle de estoque
+  - gestão de pedidos
+  - sistema de gestão
+  - React
+  - TypeScript
+  - Java
+  - Spring Boot
+  - PostgreSQL
+repository-code: https://github.com/ICEI-PUC-Minas-PMGES-TI/pmg-es-2026-2-ti4-3170100-glazr
 license: CC-BY-4.0
 version: 1.0.0
-date-released: "2026-11-02"
+date-released: 2026-12-06
