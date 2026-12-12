@@ -8,6 +8,7 @@ import {
   type AccessProfile,
   type UserSummary,
 } from '../features/users/api/users-api'
+import { describeProfile, selectableProfiles } from '../features/users/model/profile-options'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -24,7 +25,7 @@ export function NewAdminUserPage() {
   useEffect(() => {
     void listProfiles()
       .then((page) => {
-        const activeProfiles = page.content.filter((profile) => profile.active)
+        const activeProfiles = selectableProfiles(page.content)
         setProfiles(activeProfiles)
         // Se houver apenas 1 perfil ou padrão, pode pré-selecionar vendedor se existir
         const vendedor = activeProfiles.find((p) => p.name.toUpperCase() === 'VENDEDOR')
@@ -160,10 +161,7 @@ export function NewAdminUserPage() {
                 {profiles.map((profile) => {
                   const isSelected = selected.includes(profile.id)
                   const isAdm = profile.name.toUpperCase() === 'ADMINISTRADOR'
-                  const title = isAdm ? 'Administrador' : 'Vendedor'
-                  const description = isAdm
-                    ? 'Acesso irrestrito a configurações, administração de equipe e catálogo de kits.'
-                    : 'Acesso a consultas de kits de vidraçaria, produtos e fluxo comercial.'
+                  const { title, description } = describeProfile(profile)
 
                   return (
                     <div

@@ -10,6 +10,7 @@ import {
   type AccessProfile,
   type UserSummary,
 } from '../features/users/api/users-api'
+import { describeProfile, selectableProfiles } from '../features/users/model/profile-options'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -41,7 +42,7 @@ export function EditAdminUserPage() {
         setActive(userData.active)
         setOriginalActive(userData.active)
         setSelected(userData.accessProfiles.map((p) => p.id))
-        setProfiles(profilesData.content.filter((p) => p.active))
+        setProfiles(selectableProfiles(profilesData.content, userData.accessProfiles.map((p) => p.id)))
       })
       .catch(() => setError('Não foi possível carregar os dados do funcionário.'))
       .finally(() => setLoading(false))
@@ -200,10 +201,7 @@ export function EditAdminUserPage() {
               {profiles.map((profile) => {
                 const isSelected = selected.includes(profile.id)
                 const isAdm = profile.name.toUpperCase() === 'ADMINISTRADOR'
-                const title = isAdm ? 'Administrador' : 'Vendedor'
-                const description = isAdm
-                  ? 'Acesso irrestrito a configurações, administração de equipe e catálogo de kits.'
-                  : 'Acesso a consultas de kits de vidraçaria, produtos e fluxo comercial.'
+                const { title, description } = describeProfile(profile)
 
                 return (
                   <div

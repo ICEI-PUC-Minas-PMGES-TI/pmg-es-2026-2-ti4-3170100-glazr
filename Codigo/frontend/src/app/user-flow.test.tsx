@@ -142,6 +142,23 @@ it('cadastra novo funcionário com perfil selecionado via cartões', async () =>
   })
 })
 
+it('oferta cada perfil padrão uma única vez, sem perfis extras', async () => {
+  server.use(
+    http.get('http://localhost/api/v1/access-profiles', () =>
+      HttpResponse.json({
+        content: [...mockProfiles.content, { id: '00000000-0000-0000-0000-000000000009', name: 'SMOKE_1a2b', active: true }],
+      }),
+    ),
+  )
+
+  window.history.replaceState({}, '', '/admin/users/new')
+  render(<App />)
+
+  expect(await screen.findByRole('checkbox', { name: /Administrador/ })).toBeInTheDocument()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.getAllByRole('heading', { name: 'Vendedor' })).toHaveLength(1)
+})
+
 it('edita dados e trata proteção contra desativação do último administrador', async () => {
   server.use(
     http.get('http://localhost/api/v1/users/1f5fb5d7-37ba-4e15-9d72-186da2db78d0', () =>
