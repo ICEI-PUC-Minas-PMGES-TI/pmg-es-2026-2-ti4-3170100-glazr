@@ -2,8 +2,10 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
-  plugins: [tailwindcss(), react()],
+import { demoApi } from './demo/demo-api'
+
+export default defineConfig(({ mode }) => ({
+  plugins: [tailwindcss(), react(), ...(mode === 'demo' ? [demoApi()] : [])],
   server: {
     proxy: {
       '/api': 'http://localhost:8080',
@@ -18,4 +20,4 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     css: true,
   },
-})
+}))
