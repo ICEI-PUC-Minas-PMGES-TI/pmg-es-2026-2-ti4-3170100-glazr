@@ -25,22 +25,7 @@ const AXIS_COLOR = '#546b80'
 const GRID_COLOR = '#dbe9f6'
 const CURSOR_FILL = 'rgb(46 132 214 / 8%)'
 
-const chartGradients = {
-  area: ['#1d5fa7', '#2e84d6'],
-  finish: ['#153966', '#2573c7'],
-  price: ['#2573c7', '#4ea0e6'],
-} as const
-
-function BarGradient({ id, colors, vertical = false }: Readonly<{ id: string; colors: readonly [string, string]; vertical?: boolean }>) {
-  return (
-    <defs>
-      <linearGradient id={id} x1="0" y1={vertical ? '1' : '0'} x2={vertical ? '0' : '1'} y2="0">
-        <stop offset="0%" stopColor={colors[0]} />
-        <stop offset="100%" stopColor={colors[1]} />
-      </linearGradient>
-    </defs>
-  )
-}
+const BAR_COLOR = '#1d5fa7'
 
 const statusLabels: Readonly<Record<StockStatus, string>> = {
   OK: 'Regular',
@@ -210,7 +195,6 @@ export function AnalyticsPage() {
       <section className="workflow-card">
         <div className="workflow-actions">
           <div>
-            <p className="eyebrow">Gestão</p>
             <h1>Indicadores</h1>
             <p>Visão geral do estoque de chapas, do catálogo de vidros e dos kits cadastrados.</p>
           </div>
@@ -239,12 +223,11 @@ export function AnalyticsPage() {
               >
                 <ResponsiveContainer width="100%" height={Math.max(160, areaByGlass.length * 36)}>
                   <BarChart data={areaByGlass} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
-                    <BarGradient id="bar-area" colors={chartGradients.area} />
                     <CartesianGrid horizontal={false} stroke={GRID_COLOR} />
                     <XAxis type="number" tick={{ fill: AXIS_COLOR, fontSize: 12 }} tickFormatter={(value: number) => areaFormatter.format(value)} />
                     <YAxis type="category" dataKey="label" width={150} tick={{ fill: AXIS_COLOR, fontSize: 12 }} tickFormatter={(label: string) => label.length > 24 ? `${label.slice(0, 23)}…` : label} />
                     <Tooltip cursor={{ fill: CURSOR_FILL }} contentStyle={tooltipStyle} formatter={tooltipFormatter(formatArea, 'Área disponível')} />
-                    <Bar dataKey="value" fill="url(#bar-area)" barSize={18} radius={[0, 8, 8, 0]} />
+                    <Bar dataKey="value" fill={BAR_COLOR} barSize={18} radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </ChartCard>
@@ -263,7 +246,7 @@ export function AnalyticsPage() {
                     <XAxis dataKey="label" tick={{ fill: AXIS_COLOR, fontSize: 12 }} interval={0} />
                     <YAxis allowDecimals={false} tick={{ fill: AXIS_COLOR, fontSize: 12 }} />
                     <Tooltip cursor={{ fill: CURSOR_FILL }} contentStyle={tooltipStyle} formatter={tooltipFormatter(formatCount, 'Vidros')} />
-                    <Bar dataKey="value" barSize={40} radius={[8, 8, 0, 0]}>
+                    <Bar dataKey="value" barSize={40} radius={[4, 4, 0, 0]}>
                       {stockByStatus.map((row) => <Cell key={row.status} fill={statusColors[row.status]} />)}
                     </Bar>
                   </BarChart>
@@ -280,12 +263,11 @@ export function AnalyticsPage() {
               >
                 <ResponsiveContainer width="100%" height={Math.max(160, glassesByFinish.length * 36)}>
                   <BarChart data={glassesByFinish} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
-                    <BarGradient id="bar-finish" colors={chartGradients.finish} />
                     <CartesianGrid horizontal={false} stroke={GRID_COLOR} />
                     <XAxis type="number" allowDecimals={false} tick={{ fill: AXIS_COLOR, fontSize: 12 }} />
                     <YAxis type="category" dataKey="label" width={120} tick={{ fill: AXIS_COLOR, fontSize: 12 }} />
                     <Tooltip cursor={{ fill: CURSOR_FILL }} contentStyle={tooltipStyle} formatter={tooltipFormatter(formatCount, 'Vidros')} />
-                    <Bar dataKey="value" fill="url(#bar-finish)" barSize={18} radius={[0, 8, 8, 0]} />
+                    <Bar dataKey="value" fill={BAR_COLOR} barSize={18} radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </ChartCard>
@@ -300,12 +282,11 @@ export function AnalyticsPage() {
               >
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={priceByThickness} margin={{ top: 8, right: 8, bottom: 4, left: 8 }}>
-                    <BarGradient id="bar-price" colors={chartGradients.price} vertical />
                     <CartesianGrid vertical={false} stroke={GRID_COLOR} />
                     <XAxis dataKey="label" tick={{ fill: AXIS_COLOR, fontSize: 12 }} interval={0} />
                     <YAxis tick={{ fill: AXIS_COLOR, fontSize: 12 }} tickFormatter={(value: number) => currencyFormatter.format(value)} width={84} />
                     <Tooltip cursor={{ fill: CURSOR_FILL }} contentStyle={tooltipStyle} formatter={tooltipFormatter(formatPricePerSquareMeter, 'Preço médio')} />
-                    <Bar dataKey="value" fill="url(#bar-price)" barSize={32} radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="value" fill={BAR_COLOR} barSize={32} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </ChartCard>

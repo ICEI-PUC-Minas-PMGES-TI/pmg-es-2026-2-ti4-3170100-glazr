@@ -93,8 +93,6 @@ p {
   box-shadow: 0 4px 14px rgb(4 19 33 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
   font-size: 1.1rem;
   font-weight: 800;
-  backdrop-filter: blur(var(--glass-blur-sm));
-  -webkit-backdrop-filter: blur(var(--glass-blur-sm));
 }
 
 .brand--compact {
@@ -104,17 +102,6 @@ p {
 .brand--compact .brand__mark {
   color: var(--color-surface);
   background: var(--color-blue-700);
-}
-
-.eyebrow {
-  width: fit-content;
-  margin-bottom: 0.65rem;
-  color: var(--color-blue-600);
-  font-family: var(--font-heading);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 .button {
@@ -149,22 +136,18 @@ p {
 .button--primary {
   color: var(--color-surface);
   border: 1px solid rgb(255 255 255 / 15%);
-  background: var(--gradient-primary);
-  box-shadow: 0 6px 18px rgb(29 95 167 / 28%), inset 0 1px 0 rgb(255 255 255 / 25%);
+  background: var(--color-blue-700);
 }
 
 .button--primary:not(:disabled):hover {
   border-color: rgb(255 255 255 / 25%);
-  background: var(--gradient-primary-hover);
-  box-shadow: 0 10px 24px rgb(29 95 167 / 36%), inset 0 1px 0 rgb(255 255 255 / 35%);
+  background: var(--color-blue-900);
 }
 
 .button--secondary {
   color: var(--color-blue-900);
   border: 1px solid var(--color-border);
   background: rgb(255 255 255 / 80%);
-  backdrop-filter: blur(var(--glass-blur-sm));
-  -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   box-shadow: 0 2px 8px rgb(19 40 61 / 4%), inset 0 1px 0 rgb(255 255 255 / 90%);
 }
 
@@ -172,7 +155,6 @@ p {
   border-color: var(--color-blue-500);
   color: var(--color-blue-700);
   background: var(--color-blue-050);
-  box-shadow: 0 4px 14px rgb(29 95 167 / 14%), inset 0 1px 0 rgb(255 255 255 / 100%);
 }
 
 .app-loading {
@@ -187,7 +169,7 @@ p {
 
 .app-loading__mark {
   color: var(--color-surface);
-  background: var(--gradient-primary);
+  background: var(--color-blue-700);
   animation: loading-pulse 1.4s ease-in-out infinite;
 }
 

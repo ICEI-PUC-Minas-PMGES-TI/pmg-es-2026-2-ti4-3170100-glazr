@@ -31,7 +31,7 @@ export function ActivatePage() {
   }
 
   return <main className="workflow-page"><section className="workflow-card workflow-card--narrow">
-    <p className="eyebrow">Ativação de acesso</p><h1>Configure sua conta Glazr</h1>
+    <h1>Configure sua conta Glazr</h1>
     {error ? <p className="workflow-feedback workflow-error" role="alert">{error}</p> : null}
     {!inspection && !error ? <p>Validando convite...</p> : null}
     {inspection ? <>

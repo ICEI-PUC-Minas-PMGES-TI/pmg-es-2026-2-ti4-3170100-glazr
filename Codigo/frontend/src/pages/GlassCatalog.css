@@ -4,7 +4,7 @@
 .glass-catalog-table th:first-child { width: 23%; }
 .glass-catalog-table th:last-child { width: 9rem; }
 .glass-catalog-table__actions button { white-space: nowrap; }
-.glass-catalog-table .glass-catalog-table__price { text-align: right; font-variant-numeric: tabular-nums; }
+.glass-catalog-table .glass-catalog-table__price { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .glass-catalog-table__summary { display: none; }
 .catalog-status { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--color-text-muted); }
 .catalog-status::before { content: ''; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }

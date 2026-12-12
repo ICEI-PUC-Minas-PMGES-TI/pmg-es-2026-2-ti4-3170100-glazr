@@ -124,7 +124,6 @@ export function AdminKitsPage() {
       <section className="workflow-card kit-catalog">
         <div className="workflow-actions">
           <div>
-            <p className="eyebrow">Administração</p>
             <h1>Kits</h1>
           </div>
           {user.permissions.includes("KIT_CREATE") ? (

@@ -10,6 +10,7 @@ import {
   type UserSummary,
 } from '../features/users/api/users-api'
 import { ActionsMenu, type ActionsMenuItem } from '../shared/components/ActionsMenu'
+import { deliveryLabel } from '../features/users/model/delivery-status'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -149,7 +150,6 @@ export function AdminUsersPage() {
       <section className="workflow-card">
         <div className="workflow-actions">
           <div>
-            <p className="eyebrow">Administração de Acessos</p>
             <h1>Funcionários</h1>
           </div>
           {user.permissions.includes('USER_CREATE') ? (
@@ -273,7 +273,7 @@ export function AdminUsersPage() {
                         {item.invitationDeliveryStatus ? (
                           <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
                             <br />
-                            Envio: {item.invitationDeliveryStatus}
+                            Envio: {deliveryLabel(item.invitationDeliveryStatus)}
                           </span>
                         ) : null}
                         {item.invitationExpiresAt ? (

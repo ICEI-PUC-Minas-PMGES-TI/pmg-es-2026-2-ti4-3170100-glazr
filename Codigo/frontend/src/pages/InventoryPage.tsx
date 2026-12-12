@@ -65,7 +65,6 @@ export function InventoryPage() {
       <section className="workflow-card">
         <div className="workflow-actions">
           <div>
-            <p className="eyebrow">Materiais</p>
             <h1>Estoque de chapas</h1>
             <p>Consulte o saldo físico por vidro, acompanhe mínimos e registre o aproveitamento de cada corte.</p>
           </div>
@@ -77,7 +76,7 @@ export function InventoryPage() {
           <div className="inventory-metric"><span className="inventory-metric__label">Sem mínimo</span><strong className="inventory-metric__value">{unconfiguredCount}</strong></div>
         </div>
 
-        {lowCount > 0 ? <p className="workflow-feedback workflow-error" role="alert"><AlertTriangle size={16} aria-hidden="true" /> {lowCount} tipo(s) de vidro atingiram o estoque mínimo.</p> : null}
+        {lowCount > 0 ? <p className="workflow-feedback workflow-error" role="alert"><AlertTriangle size={16} aria-hidden="true" /> {lowCount} {lowCount === 1 ? 'tipo de vidro atingiu' : 'tipos de vidro atingiram'} o estoque mínimo.</p> : null}
         {error ? <p className="workflow-feedback workflow-error" role="alert">{error}</p> : null}
 
         <div className="filter-bar">

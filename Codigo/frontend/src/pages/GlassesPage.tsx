@@ -150,7 +150,6 @@ export function GlassesPage() {
       <section className="workflow-card glass-catalog">
         <div className="workflow-actions">
           <div>
-            <p className="eyebrow">Catálogo de Produtos</p>
             <h1>Vidros</h1>
           </div>
           {user.permissions.includes('GLASS_CREATE') ? (

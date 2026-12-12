@@ -13,6 +13,7 @@ export function LoginPage() {
           loop
           muted
           playsInline
+          poster="/hero-poster.jpg"
           src="/Glass_character_waving_hello_1080p_20260914105221.mp4"
         />
         <div className="login-page__overlay" aria-hidden="true" />
@@ -21,11 +22,8 @@ export function LoginPage() {
           <span>Glazr</span>
         </Link>
         <div className="login-page__message">
-          <p className="eyebrow">Gestão feita sob medida</p>
-          <h2>Seu negócio mais claro, do primeiro contato à entrega.</h2>
-          <p>
-            Centralize a rotina da vidraçaria em um ambiente simples, seguro e preparado para crescer.
-          </p>
+          <h2>Estoque, vidros e kits da vidraçaria</h2>
+          <p>Saldo das chapas em m², preços por espessura e os kits que a equipe vende.</p>
         </div>
       </section>
       <section className="login-page__access" aria-label="Acesso ao sistema">

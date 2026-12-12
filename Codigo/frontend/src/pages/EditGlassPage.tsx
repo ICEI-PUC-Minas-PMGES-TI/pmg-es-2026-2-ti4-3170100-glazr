@@ -145,7 +145,6 @@ export function EditGlassPage() {
   return (
     <AppShell>
       <section className="workflow-card workflow-card--narrow">
-        <p className="eyebrow">Edição de Produto</p>
         <h1>Editar Vidro</h1>
         <p>Atualize as especificações técnicas, status no catálogo e preço por m².</p>
 

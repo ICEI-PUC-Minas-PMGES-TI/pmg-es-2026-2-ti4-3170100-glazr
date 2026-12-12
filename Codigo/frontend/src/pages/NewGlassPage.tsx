@@ -87,7 +87,6 @@ export function NewGlassPage() {
   return (
     <AppShell>
       <section className="workflow-card workflow-card--narrow">
-        <p className="eyebrow">Catálogo de Vidros</p>
         <h1>Novo Vidro</h1>
         <p>Cadastre um novo tipo de vidro com suas especificações técnicas e preço por m².</p>
 

@@ -1,9 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Actor&family=Geologica:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&family=Lexend:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;600;700;800&display=swap");
 
 :root {
   color-scheme: light;
-  --font-sans: "Geologica", "Inter", "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-heading: "Geologica", "Lexend", "Actor", sans-serif;
+  --font-sans: "Geologica", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
   --font-mono: ui-monospace, "Cascadia Code", "Source Code Pro", Menlo, monospace;
 
   font-family: var(--font-sans);
@@ -32,32 +32,12 @@
   --color-warning: #c47f0a;
   --color-warning-soft: #fef6e4;
 
-  /* Gradientes dentro da paleta Glazr */
-  --gradient-accent: linear-gradient(90deg, var(--color-blue-700) 0%, var(--color-blue-500) 60%, var(--color-blue-300) 100%);
-  --gradient-hero: linear-gradient(135deg, var(--color-blue-950) 0%, var(--color-blue-900) 52%, var(--color-blue-700) 100%);
-  --gradient-primary: linear-gradient(180deg, var(--color-blue-600) 0%, var(--color-blue-700) 100%);
-  --gradient-primary-hover: linear-gradient(180deg, var(--color-blue-700) 0%, var(--color-blue-900) 100%);
-
-  /* Glassmorphism & Transparências */
-  --glass-bg: rgb(255 255 255 / 78%);
-  --glass-bg-subtle: rgb(255 255 255 / 50%);
-  --glass-bg-hover: rgb(255 255 255 / 92%);
-  --glass-bg-dark: rgb(12 35 64 / 80%);
-  --glass-border: rgb(255 255 255 / 68%);
-  --glass-border-subtle: rgb(197 217 236 / 55%);
-  --glass-border-dark: rgb(255 255 255 / 14%);
-  --glass-blur: 16px;
-  --glass-blur-sm: 8px;
-  --glass-shadow: 0 8px 32px 0 rgb(12 35 64 / 7%);
-  --glass-reflection: inset 0 1px 0 rgb(255 255 255 / 88%);
-
   /* Sombras sutis */
   --shadow-sm: 0 4px 16px rgb(19 40 61 / 6%);
   --shadow-md: 0 8px 28px rgb(19 40 61 / 9%);
   --shadow-lg: 0 20px 50px rgb(12 35 64 / 14%);
-  --shadow-glow: 0 0 0 1px var(--color-blue-300), 0 4px 20px rgb(29 95 167 / 20%);
 
-  /* Micro-arredondamentos sutis (2px a 4px) */
+  /* Raios */
   --radius-none: 0;
   --radius-xs: 2px;
   --radius-sm: 4px;

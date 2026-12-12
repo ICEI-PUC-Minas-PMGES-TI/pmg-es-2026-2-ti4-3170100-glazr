@@ -106,7 +106,6 @@ function KitFormPage({ kitId }: { kitId?: string }) {
   return (
     <AppShell>
       <section className="workflow-card workflow-card--narrow">
-        <p className="eyebrow">{editing ? "Edição" : "Novo cadastro"}</p>
         <h1>{editing ? "Editar kit" : "Cadastrar kit"}</h1>
         <p>
           O kit agrupa componentes (vidros, perfis, ferragens) com um preço de

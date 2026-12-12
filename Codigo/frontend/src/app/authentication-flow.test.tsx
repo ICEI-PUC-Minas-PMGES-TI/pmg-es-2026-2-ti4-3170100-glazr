@@ -100,9 +100,9 @@ it('mostra CTA pública na landing para visitante', async () => {
   render(<App />)
 
   const callToActions = await screen.findAllByRole('link', { name: 'Entrar no sistema' })
-  expect(callToActions).toHaveLength(3)
+  expect(callToActions).toHaveLength(2)
   callToActions.forEach((link) => expect(link).toHaveAttribute('href', '/login'))
-  expect(screen.getAllByText('Glazr')).toHaveLength(2)
+  expect(screen.getByText('Glazr')).toBeInTheDocument()
 })
 
 it('troca a landing para painel quando autenticado', async () => {
@@ -111,9 +111,9 @@ it('troca a landing para painel quando autenticado', async () => {
   render(<App />)
 
   const callToActions = await screen.findAllByRole('link', { name: 'Ir para o Painel' })
-  expect(callToActions).toHaveLength(3)
+  expect(callToActions).toHaveLength(2)
   callToActions.forEach((link) => expect(link).toHaveAttribute('href', '/dashboard'))
-  expect(screen.getAllByRole('link', { name: 'Glazr — página inicial' })).toHaveLength(2)
+  expect(screen.getByRole('link', { name: 'Glazr — página inicial' })).toBeInTheDocument()
 })
 
 it('mostra erro genérico e limpa a senha quando as credenciais são inválidas', async () => {

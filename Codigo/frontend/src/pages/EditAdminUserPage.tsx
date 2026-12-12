@@ -139,7 +139,6 @@ export function EditAdminUserPage() {
   return (
     <AppShell>
       <section className="workflow-card workflow-card--narrow">
-        <p className="eyebrow">Edição de Acesso</p>
         <h1>Editar funcionário</h1>
         <p>Atualize os dados, perfis de permissão e status de acesso da conta.</p>
 

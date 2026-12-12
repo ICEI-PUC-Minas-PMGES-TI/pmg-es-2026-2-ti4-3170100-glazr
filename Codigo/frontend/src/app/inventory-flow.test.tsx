@@ -181,6 +181,6 @@ it('shows the low-stock summary on the dashboard', async () => {
 
   expect(await screen.findByText('Carregando alertas de estoque...')).toBeInTheDocument()
   expect(screen.queryByText('Nenhum tipo de vidro atingiu o estoque mínimo.')).not.toBeInTheDocument()
-  expect(await screen.findByText(/1 tipo\(s\) de vidro/)).toBeInTheDocument()
+  expect(await screen.findByText(/1 tipo de vidro/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Ver estoque' })).toHaveAttribute('href', '/inventory')
 })

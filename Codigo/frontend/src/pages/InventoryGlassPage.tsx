@@ -310,7 +310,6 @@ export function InventoryGlassPage() {
           </Link>
           <div className="inventory-detail__heading">
             <div>
-              <p className="eyebrow">Estoque do vidro</p>
               <h1>{summary.glassName}</h1>
               <p className="inventory-detail__specification">
                 {summary.thicknessMm} mm · {summary.finish} · {summary.color}

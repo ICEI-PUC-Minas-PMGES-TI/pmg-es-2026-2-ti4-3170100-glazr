@@ -26,7 +26,6 @@ export function LoginForm() {
   return (
     <div className="login-card">
       <header className="login-card__header">
-        <p className="eyebrow">Bem-vindo de volta</p>
         <h1>Acesse sua conta</h1>
         <p>Entre com as credenciais fornecidas pelo administrador.</p>
       </header>

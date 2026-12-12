@@ -9,6 +9,7 @@ import {
   type UserSummary,
 } from '../features/users/api/users-api'
 import { describeProfile, selectableProfiles } from '../features/users/model/profile-options'
+import { deliveryLabel } from '../features/users/model/delivery-status'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -80,7 +81,6 @@ export function NewAdminUserPage() {
   return (
     <AppShell>
       <section className="workflow-card workflow-card--narrow">
-        <p className="eyebrow">Novo Acesso</p>
         <h1>Convidar funcionário</h1>
         <p>
           O funcionário receberá um convite por e-mail com link temporário para configurar a própria
@@ -98,9 +98,7 @@ export function NewAdminUserPage() {
             <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--color-text)' }}>
               E-mail de destino: <strong>{created.email}</strong>
               <br />
-              Status de entrega: <strong>{created.invitationDeliveryStatus ?? 'PENDING'}</strong>
-              <br />
-              Em ambiente de desenvolvimento local, a mensagem pode ser lida pelo Mailpit na porta 8025.
+              Status de entrega: <strong>{deliveryLabel(created.invitationDeliveryStatus)}</strong>
             </p>
             <div className="workflow-actions" style={{ justifyContent: 'flex-start' }}>
               <Link className="button button--primary" to="/admin/users">
