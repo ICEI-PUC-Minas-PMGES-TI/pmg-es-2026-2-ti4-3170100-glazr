@@ -21,11 +21,24 @@ export interface AccessProfile {
   active: boolean
 }
 
-export const listUsers = (params?: { query?: string; active?: boolean }) => {
-  const queryParams = new URLSearchParams({ size: '100', sort: 'displayName,asc' })
-  if (params?.query) queryParams.set('query', params.query)
+export const listUsers = (params: { query?: string; active?: boolean; page?: number; size?: number } = {}, signal?: AbortSignal) => {
+  const queryParams = new URLSearchParams({ size: String(params.size ?? 100), sort: 'displayName,asc' })
+  queryParams.append('sort', 'id,asc')
+  if (params.page) queryParams.set('page', String(params.page))
+  if (params.query) queryParams.set('query', params.query)
   if (params?.active !== undefined) queryParams.set('active', String(params.active))
-  return requestJson<Page<UserSummary>>(`/api/v1/users?${queryParams.toString()}`)
+  return requestJson<Page<UserSummary>>(`/api/v1/users?${queryParams.toString()}`, { signal })
+}
+
+export async function listMatchingUsers(query: string, signal: AbortSignal) {
+  const first = await listUsers({ query }, signal)
+  const users = [...first.content]
+  for (let page = 1; users.length < (first.totalElements ?? users.length); page++) {
+    const next = await listUsers({ query, page }, signal)
+    if (!next.content.length) break
+    users.push(...next.content)
+  }
+  return users
 }
 
 export const getUser = (id: string) => requestJson<UserSummary>(`/api/v1/users/${id}`)

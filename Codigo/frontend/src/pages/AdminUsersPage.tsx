@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MailX, Pencil, Search, Send, UserCheck, UserPlus, UserX } from 'lucide-react'
 import { useAuth } from '../features/auth/hooks/use-auth'
 import {
   listUsers,
+  listMatchingUsers,
   resendInvitation,
   revokeInvitation,
   updateUserStatus,
@@ -26,16 +27,62 @@ export function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
   const [profileFilter, setProfileFilter] = useState<'ALL' | 'ADMINISTRADOR' | 'VENDEDOR'>('ALL')
 
-  const load = useCallback(() => {
-    return listUsers()
-      .then((page) => setUsers(page.content))
-      .catch(() => setError('Não foi possível carregar os funcionários.'))
-      .finally(() => setLoading(false))
-  }, [])
+  const [counts, setCounts] = useState({ total: 0, active: 0 })
+  const countsRevision = useRef(-1)
+  const [revision, setRevision] = useState(0)
+  const [query, setQuery] = useState('')
+  const canRead = user?.permissions.includes('USER_READ')
 
   useEffect(() => {
+    const next = search.trim()
+    if (next === query) return
+    const timer = window.setTimeout(() => {
+      setLoading(true)
+      setError(null)
+      setQuery(next)
+    }, 200)
+    return () => window.clearTimeout(timer)
+  }, [search, query])
+
+  useEffect(() => {
+    if (!canRead) return
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      try {
+        const matches = await listMatchingUsers(query, signal)
+        if (signal.aborted) return
+        if (!query) {
+          setCounts({ total: matches.length, active: matches.filter((item) => item.active).length })
+        } else if (countsRevision.current !== revision) {
+          // Atualiza os totais se houve uma ação enquanto a busca estava filtrada.
+          const [all, enabled] = await Promise.all([
+            listUsers({ size: 1 }, signal),
+            listUsers({ active: true, size: 1 }, signal),
+          ])
+          if (signal.aborted) return
+          setCounts({
+            total: all.totalElements ?? all.content.length,
+            active: enabled.totalElements ?? enabled.content.length,
+          })
+        }
+        countsRevision.current = revision
+        setUsers(matches)
+      } catch {
+        if (!signal.aborted) setError('Não foi possível carregar os funcionários.')
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
+    }
     void load()
-  }, [load])
+    return () => controller.abort()
+  }, [canRead, query, revision])
+
+  function reload() {
+    setLoading(true)
+    setError(null)
+    setRevision((value) => value + 1)
+  }
 
   async function act(id: string, operation: () => Promise<unknown>, successMessage?: string) {
     setBusy(id)
@@ -44,7 +91,7 @@ export function AdminUsersPage() {
     try {
       await operation()
       if (successMessage) setSuccess(successMessage)
-      await load()
+      reload()
     } catch (err: unknown) {
       const isLastAdmin =
         typeof err === 'object' &&
@@ -130,8 +177,8 @@ export function AdminUsersPage() {
   }
 
   // Contadores
-  const totalCount = users.length
-  const activeCount = users.filter((u) => u.active).length
+  const totalCount = counts.total
+  const activeCount = counts.active
   const inactiveCount = totalCount - activeCount
 
   if (!user?.permissions.includes('USER_READ')) {
@@ -208,9 +255,7 @@ export function AdminUsersPage() {
         {error ? (
           <p className="workflow-feedback workflow-error" role="alert">
             {error}
-            <button className="button button--secondary" type="button" onClick={() => {
-              setLoading(true); setError(null); void load()
-            }}>Tentar novamente</button>
+            <button className="button button--secondary" type="button" onClick={reload}>Tentar novamente</button>
           </p>
         ) : null}
 
@@ -236,7 +281,7 @@ export function AdminUsersPage() {
             {loading ? <tr><td colSpan={6}>Carregando funcionários...</td></tr> : error ? null : filteredUsers.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', padding: '2rem' }}>
-                  {users.length ? 'Nenhum funcionário encontrado para os filtros selecionados.' : 'Nenhum funcionário cadastrado.'}
+                  {totalCount || query ? 'Nenhum funcionário encontrado para os filtros selecionados.' : 'Nenhum funcionário cadastrado.'}
                 </td>
               </tr>
             ) : (

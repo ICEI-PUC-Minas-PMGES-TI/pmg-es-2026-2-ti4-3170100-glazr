@@ -102,6 +102,34 @@ it('lista funcionários com contadores e permite busca e filtros', async () => {
   expect(screen.queryByText('Vendedor Exemplo')).not.toBeInTheDocument()
 })
 
+it('consulta o servidor pelo e-mail do 101º funcionário e percorre as páginas', async () => {
+  const records = Array.from({ length: 101 }, (_, i) => ({
+    ...mockUsers[1], id: String(i), displayName: `Pessoa ${String(i).padStart(3, '0')}`,
+    email: `pessoa${i}@glazr.local`,
+  }))
+  const requests: string[] = []
+  server.use(http.get('http://localhost/api/v1/users', ({ request }) => {
+    const params = new URL(request.url).searchParams
+    const query = params.get('query') ?? ''
+    const page = Number(params.get('page') ?? 0)
+    const size = Number(params.get('size'))
+    requests.push(`${query}/${page}`)
+    const matches = records.filter((item) => item.email.includes(query) || item.displayName.includes(query))
+    return HttpResponse.json({ content: matches.slice(page * size, (page + 1) * size), totalElements: matches.length })
+  }))
+  window.history.replaceState({}, '', '/admin/users')
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText('Pessoa 100')).toBeInTheDocument()
+  expect(requests).toContain('/1')
+  await user.click(screen.getByPlaceholderText('Buscar por nome ou e-mail...'))
+  await user.paste('pessoa100@glazr.local')
+  await waitFor(() => expect(requests).toContain('pessoa100@glazr.local/0'))
+  expect(await screen.findByText('Pessoa 100')).toBeInTheDocument()
+  expect(screen.queryByText('Pessoa 099')).not.toBeInTheDocument()
+  expect(screen.getByText(/Total:/)).toHaveTextContent('Total: 101 (101 ativos, 0 inativos) · Exibindo 1')
+})
+
 it('cadastra novo funcionário com perfil selecionado via cartões', async () => {
   let createdBody: Record<string, unknown> | undefined
   server.use(
