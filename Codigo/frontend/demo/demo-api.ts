@@ -5,7 +5,7 @@
 import type { Plugin } from 'vite'
 
 const now = '2026-12-01T12:00:00Z'
-const permissions = ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'ACCESS_PROFILE_ASSIGN',
+const permissions = ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'ACCESS_PROFILE_ASSIGN', 'ACCESS_PROFILE_READ',
   'GLASS_READ', 'GLASS_CREATE', 'GLASS_UPDATE', 'GLASS_DELETE', 'KIT_READ', 'KIT_CREATE', 'KIT_UPDATE', 'KIT_DELETE']
 
 const me = { id: 'u1', email: 'demo@glazr.example', displayName: 'Ana Souza', active: true,

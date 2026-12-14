@@ -12,7 +12,7 @@ const adminUser = {
   displayName: 'Administrador do Sistema',
   active: true,
   profiles: ['ADMINISTRADOR'],
-  permissions: ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'ACCESS_PROFILE_ASSIGN'],
+  permissions: ['USER_READ', 'USER_CREATE', 'USER_UPDATE', 'USER_STATUS_UPDATE', 'ACCESS_PROFILE_ASSIGN', 'ACCESS_PROFILE_READ'],
 }
 
 const mockProfiles = {
@@ -130,9 +130,12 @@ it('consulta o servidor pelo e-mail do 101º funcionário e percorre as páginas
   expect(screen.getByText(/Total:/)).toHaveTextContent('Total: 101 (101 ativos, 0 inativos) · Exibindo 1')
 })
 
-it('cadastra novo funcionário com perfil selecionado via cartões', async () => {
+it('abre o cadastro pelo painel e envia o convite sem permissão de consultar funcionários', async () => {
   let createdBody: Record<string, unknown> | undefined
   server.use(
+    http.get('http://localhost/api/v1/auth/me', () => HttpResponse.json({
+      ...adminUser, permissions: ['USER_CREATE', 'ACCESS_PROFILE_ASSIGN', 'ACCESS_PROFILE_READ'],
+    })),
     http.post('http://localhost/api/v1/users', async ({ request }) => {
       expect(request.headers.get('X-XSRF-TOKEN')).toBe('csrf-test-token')
       createdBody = (await request.json()) as Record<string, unknown>
@@ -154,20 +157,43 @@ it('cadastra novo funcionário com perfil selecionado via cartões', async () =>
     }),
   )
 
-  window.history.replaceState({}, '', '/admin/users/new')
+  window.history.replaceState({}, '', '/dashboard')
   const user = userEvent.setup()
   render(<App />)
 
+  await user.click(await screen.findByRole('link', { name: /Funcionários/ }))
+  expect(window.location.pathname).toBe('/admin/users/new')
+  expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/dashboard')
   await user.type(await screen.findByLabelText('Nome completo'), 'Novo Funcionario')
   await user.type(screen.getByLabelText('E-mail corporativo'), 'novo@glazr.local')
   await user.click(screen.getByRole('button', { name: 'Criar e enviar convite' }))
 
   expect(await screen.findByText(/Convite enviado com sucesso para Novo Funcionario!/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Voltar ao painel' })).toHaveAttribute('href', '/dashboard')
   expect(createdBody).toEqual({
     displayName: 'Novo Funcionario',
     email: 'novo@glazr.local',
     accessProfileIds: ['00000000-0000-0000-0000-000000000002'],
   })
+})
+
+it('mantém a listagem como destino para quem pode consultar funcionários', async () => {
+  window.history.replaceState({}, '', '/dashboard')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('link', { name: /Funcionários Gerencie/ }))
+  expect(await screen.findByText('Vendedor Exemplo')).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/admin/users')
+})
+
+it('omite o atalho quando faltam permissões para concluir o convite', async () => {
+  server.use(http.get('http://localhost/api/v1/auth/me', () => HttpResponse.json({
+    ...adminUser, permissions: ['USER_CREATE', 'ACCESS_PROFILE_ASSIGN'],
+  })))
+  window.history.replaceState({}, '', '/dashboard')
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Módulos' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Funcionários/ })).not.toBeInTheDocument()
 })
 
 it('oferta cada perfil padrão uma única vez, sem perfis extras', async () => {

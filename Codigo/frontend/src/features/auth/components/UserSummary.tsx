@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Boxes, Layers, Package, Shield, Users } from 'lucide-react'
 import { useAuth } from '../hooks/use-auth'
+import { canInviteEmployee } from '../../users/model/can-invite-employee'
 import { listLowStockAlerts, type GlassStockSummary } from '../../inventory/api/inventory-api'
 import './UserSummary.css'
 
@@ -24,7 +25,7 @@ export function UserSummary() {
 
   if (!user) return null
 
-  const canManageUsers = user.permissions.includes('USER_READ') || user.permissions.includes('USER_CREATE')
+  const canReadUsers = user.permissions.includes('USER_READ')
   const canManageGlasses = user.permissions.includes('GLASS_READ') || user.permissions.includes('GLASS_CREATE')
   const canManageKits = user.permissions.includes('KIT_READ') || user.permissions.includes('KIT_CREATE')
 
@@ -54,8 +55,8 @@ export function UserSummary() {
 
         <h2 className="section-title">Módulos</h2>
         <div className="shortcut-grid">
-          {canManageUsers ? (
-            <Link to="/admin/users" className="shortcut-card">
+          {canReadUsers || canInviteEmployee(user.permissions) ? (
+            <Link to={canReadUsers ? '/admin/users' : '/admin/users/new'} className="shortcut-card">
               <div className="shortcut-card__header">
                 <div className="shortcut-card__icon">
                   <Users size={20} strokeWidth={2} />

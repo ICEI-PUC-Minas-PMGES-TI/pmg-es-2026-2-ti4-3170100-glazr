@@ -12,6 +12,7 @@ import {
 } from '../features/users/api/users-api'
 import { ActionsMenu, type ActionsMenuItem } from '../shared/components/ActionsMenu'
 import { deliveryLabel } from '../features/users/model/delivery-status'
+import { canInviteEmployee } from '../features/users/model/can-invite-employee'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -199,7 +200,7 @@ export function AdminUsersPage() {
           <div>
             <h1>Funcionários</h1>
           </div>
-          {user.permissions.includes('USER_CREATE') ? (
+          {canInviteEmployee(user.permissions) ? (
             <Link className="button button--primary" to="/admin/users/new">
               <UserPlus size={18} style={{ marginRight: '0.45rem' }} />
               Convidar funcionário

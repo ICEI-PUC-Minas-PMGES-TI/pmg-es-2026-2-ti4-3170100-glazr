@@ -10,6 +10,7 @@ import {
 } from '../features/users/api/users-api'
 import { describeProfile, selectableProfiles } from '../features/users/model/profile-options'
 import { deliveryLabel } from '../features/users/model/delivery-status'
+import { canInviteEmployee } from '../features/users/model/can-invite-employee'
 import { AppShell } from '../shared/components/AppShell'
 import './WorkflowPages.css'
 
@@ -22,8 +23,11 @@ export function NewAdminUserPage() {
   const [created, setCreated] = useState<UserSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const canInvite = canInviteEmployee(user?.permissions)
+  const canReadUsers = user?.permissions.includes('USER_READ')
 
   useEffect(() => {
+    if (!canInvite) return
     void listProfiles()
       .then((page) => {
         const activeProfiles = selectableProfiles(page.content)
@@ -37,7 +41,7 @@ export function NewAdminUserPage() {
         }
       })
       .catch(() => setError('Não foi possível carregar os perfis de acesso.'))
-  }, [])
+  }, [canInvite])
 
   function toggleProfile(id: string) {
     setSelected((current) =>
@@ -67,7 +71,7 @@ export function NewAdminUserPage() {
     }
   }
 
-  if (!user?.permissions.includes('USER_CREATE') || !user.permissions.includes('ACCESS_PROFILE_ASSIGN')) {
+  if (!canInvite) {
     return (
       <AppShell>
         <section className="workflow-card">
@@ -101,8 +105,8 @@ export function NewAdminUserPage() {
               Status de entrega: <strong>{deliveryLabel(created.invitationDeliveryStatus)}</strong>
             </p>
             <div className="workflow-actions" style={{ justifyContent: 'flex-start' }}>
-              <Link className="button button--primary" to="/admin/users">
-                Ver todos os funcionários
+              <Link className="button button--primary" to={canReadUsers ? '/admin/users' : '/dashboard'}>
+                {canReadUsers ? 'Ver todos os funcionários' : 'Voltar ao painel'}
               </Link>
               <button
                 className="button button--secondary"
@@ -213,7 +217,7 @@ export function NewAdminUserPage() {
               >
                 {busy ? 'Enviando convite...' : 'Criar e enviar convite'}
               </button>
-              <Link className="button button--secondary" to="/admin/users">
+              <Link className="button button--secondary" to={canReadUsers ? '/admin/users' : '/dashboard'}>
                 Cancelar
               </Link>
             </div>
