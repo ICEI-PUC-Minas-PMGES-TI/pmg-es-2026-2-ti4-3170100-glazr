@@ -6,6 +6,21 @@ import { requestJson } from './http-client'
 describe('requestJson', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('converte uma falha de rede em ApiError e preserva a sessão', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const listener = vi.fn()
+    const unsubscribe = subscribeToAuthFailure(listener)
+    try {
+      await expect(requestJson('/api/v1/users')).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 0,
+      })
+      expect(listener).not.toHaveBeenCalled()
+    } finally {
+      unsubscribe()
+    }
+  })
+
   it('transforma Problem Details em um erro de API seguro', async () => {
     vi.stubGlobal(
       'fetch',
